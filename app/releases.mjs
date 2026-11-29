@@ -1,6 +1,21 @@
 /* Neue Veröffentlichung: Eintrag vorne ergänzen und CACHE_VERSION in sw.js erhöhen. */
 const APP_RELEASES = [
   {
+    version: '1.1',
+    date: '2026-11-29',
+    summary: 'Zuverlässigere Datensicherung und mehr Kontrolle beim Kalenderexport.',
+    changes: [
+      { kind: 'verbessert', text: 'Der Kalenderexport zeigt den Fortschritt und lässt sich abbrechen. Jahresserien werden weiterhin vollständig exportiert.' },
+      { kind: 'verbessert', text: 'Vollbackups prüfen den gespeicherten Stand und führen bei Problemen zur Datenrettung.' },
+      { kind: 'verbessert', text: 'Die Offline-Installation lädt alle App-Dateien. Scheitert ein Update, bleibt die bisherige Version offline nutzbar.' },
+      { kind: 'behoben', text: 'Eine offene Backup-Wiederherstellung schützt lokale Daten auch in anderen Tabs. Bei einer zwischenzeitlichen Bestandsänderung bricht die Sammellöschung ab.' },
+      { kind: 'behoben', text: 'Ältere Ereignisse lassen sich auch bei mehreren offenen Tabs zuverlässig bearbeiten und löschen.' },
+      { kind: 'behoben', text: 'Die Suche behandelt „GROẞE“, „Große“ und „grosse“ gleich. Trefferzahlen und Listen aktualisieren sich gemeinsam, wenn ein Termin erreicht ist.' },
+      { kind: 'behoben', text: 'Der Tastaturfokus kehrt nach dem Schließen des Versionsdialogs zum Einstellungsbutton zurück.' },
+      { kind: 'behoben', text: 'Die Datenrettung zeigt nach einem Dateiwechsel die Bestätigung für die aktuelle Auswahl.' }
+    ]
+  },
+  {
     version: '1.0',
     date: '2026-09-19',
     summary: 'Erste öffentliche Version.',
