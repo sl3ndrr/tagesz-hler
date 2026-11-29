@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { loadUi } from './helpers/ui-context.mjs';
+import { inspectImageBytes, normalizeImageSource } from '../app/image-data.mjs';
 import test from 'node:test';
 import vm from 'node:vm';
-
-const app = readFileSync(resolve(import.meta.dirname, '..', 'app.js'), 'utf8');
-const model = app.slice(app.indexOf('function normalizeImageSource('), app.indexOf('/* ── CIVIL DATE'));
-const processing = app.slice(app.indexOf('/* ── IMAGE HANDLING ── */'), app.indexOf('/* ── DATENRETTUNG: ROHDATEN'));
-assert.ok(model.length > 100 && processing.length > 100);
 
 const fixtures = {
   png: 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFElEQVR4nGOU96llYGBgYmBgQFAAES4A7negcZoAAAAASUVORK5CYII=',
@@ -38,27 +33,27 @@ function harness() {
   for (const [id, value] of [
     ['img-preview', preview], ['img-preview-wrap', wrap],
     ['img-clear-btn', { style: {} }], ['img-file-error', { textContent: '' }],
-    ['f-img-url-error', { textContent: '' }]
+    ['f-img-url-error', { textContent: '' }], ['f-img-url', urlInput],
+    ['img-file-input', { value: '' }],
+    ['edit-save-btn', { disabled: false, setAttribute() {}, textContent: '' }],
+    ['img-file-btn', { setAttribute() {} }]
   ]) elements.set(id, value);
+  const document = { getElementById: id => elements.get(id) || {}, querySelectorAll: () => [], querySelector: () => null };
   const context = vm.createContext({
     Blob, AbortController, DOMException, Uint8Array, DataView, URL, atob,
     location: { origin: 'https://pages.example', href: 'https://pages.example/app/' },
-    DATA_LIMITS: { maxImageSourceChars: 1_500_000, maxUrlChars: 4096 },
-    imagePreviewToken: 0, imagePreviewTimer: null, imageCompressionController: null,
-    imageCompressionToken: 0, imageProcessing: false, eventSavePending: false, imgData: null,
-    imageUrlInput: urlInput, imageFileInput: { value: '' },
-    editSaveBtn: { disabled: false, setAttribute() {}, textContent: '' },
-    imageFileBtn: { setAttribute() {} },
-    editorErrorElements: new Map([[urlInput, elements.get('f-img-url-error')]]),
-    clearEditorError: () => { elements.get('f-img-url-error').textContent = ''; },
-    showSnackbar: () => {},
-    document: { getElementById: id => elements.get(id) },
+    document, window: { matchMedia: () => ({ matches: false }) },
+    clearFieldError: () => { elements.get('f-img-url-error').textContent = ''; },
     Image: FakeImage,
     setTimeout: callback => { timers.set(++nextTimer, callback); return nextTimer; },
     clearTimeout: id => timers.delete(id)
   });
-  vm.runInContext(`${model}\n${processing}\nthis.api = { normalizeImageSource, inspectImageBytes, compressImage, validateEmbeddedImages, handleImageUrlInput, handleImageUpload, clearImage, setPreview };`, context);
-  return { api: context.api, context, elements, requests, timers, urlInput };
+  loadUi(context, 'https://pages.example/app/app.js');
+  vm.runInContext('clearEditorError = clearFieldError; showSnackbar = () => {};', context);
+  const api = vm.runInContext("({ compressImage, validateEmbeddedImages, handleImageUrlInput, handleImageUpload, clearImage, setPreview })", context);
+  Object.assign(api, { inspectImageBytes, normalizeImageSource });
+  Object.defineProperty(context, 'imgData', { get: () => vm.runInContext('imgData', context) });
+  return { api, context, elements, requests, timers, urlInput };
 }
 
 test('validiert vollständiges Base64, MIME, Bildstruktur und Grenzen vor dem Dekodieren', async () => {
@@ -104,6 +99,20 @@ test('importierte eingebettete Bilder erfordern eine erfolgreiche Dekodierung', 
   assert.equal(context.decodeCount, 2);
   vm.runInContext('decodeImageFile = async () => { throw new Error("synthetisch beschädigt"); }', context);
   await assert.rejects(api.validateEmbeddedImages([{ img: source('png') }]), /beschädigt/);
+});
+
+test('Abbruch während einer Bilddekodierung gibt die alte Ressource frei', async () => {
+  const { api, context } = harness();
+  const signal = new AbortController();
+  let finish;
+  let released = 0;
+  context.decodeLater = () => new Promise(resolve => { finish = resolve; });
+  vm.runInContext('decodeImageFile = decodeLater;', context);
+  const validating = api.validateEmbeddedImages([{ img: source('png') }, { img: source('gif') }], signal.signal);
+  signal.abort();
+  finish({ width: 2, height: 3, release: () => { released++; } });
+  await assert.rejects(validating, { name: 'AbortError' });
+  assert.equal(released, 1);
 });
 
 test('gültige Uploadformate komprimieren erst nach der Headerprüfung', async () => {

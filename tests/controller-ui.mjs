@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
-
-const source = readFileSync(resolve(import.meta.dirname, '../app.js'), 'utf8');
-const start = source.indexOf('class EventUIController {');
-const end = source.indexOf('function createEventControllerUI()', start);
-assert.ok(start >= 0 && end > start, 'Controller-Grenzen fehlen.');
-const context = vm.createContext({ console });
-vm.runInContext(`${source.slice(start, end)}\nthis.EventUIController = EventUIController;`, context);
+import { EventUIController } from '../app/event-controller.mjs';
 
 function fixture() {
   const calls = [];
@@ -41,7 +32,7 @@ function fixture() {
     reportFailure(message) { calls.push(['failure', message]); },
     refresh(change, owner) { calls.push(['refresh', change.origin, owner === store]); }
   };
-  const controller = new context.EventUIController(store, sync, ui);
+  const controller = new EventUIController(store, sync, ui);
   controller.connect();
   return { calls, store, controller, emit: change => listener(change), snapshot: (value, origin) => onSnapshot(value, origin), legacy: () => onLegacyPeer(), fail: code => { nextResult = { ok: false, code }; } };
 }

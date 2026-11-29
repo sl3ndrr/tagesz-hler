@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { loadUi } from './helpers/ui-context.mjs';
 import test from 'node:test';
+import { readStyles } from './helpers/styles.mjs';
 
-const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const markup = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+const styles = readStyles();
 
 function fixture() {
   let focus = null;
   const element = (dataset = {}) => {
     const classes = new Set();
+    const listeners = new Map();
     const attributes = new Map();
     return {
       dataset, hidden: false, inert: false, value: '', textContent: '', style: {}, offsetHeight: 0,
@@ -19,6 +21,8 @@ function fixture() {
       getAttribute: name => attributes.get(name),
       removeAttribute: name => attributes.delete(name),
       toggleAttribute: (name, value) => value ? attributes.set(name, '') : attributes.delete(name),
+      addEventListener(name, callback) { listeners.set(name, callback); },
+      dispatch(name, event) { listeners.get(name)?.(event); },
       focus() { focus = this; }, contains: () => false,
       querySelector: () => element(),
       closest: () => null
@@ -26,40 +30,35 @@ function fixture() {
   };
   const elements = new Map();
   const el = name => { if (!elements.has(name)) elements.set(name, element()); return elements.get(name); };
-  const state = { time: 'all', kind: 'all' };
   const chips = [['time', 'future'], ['time', 'past'], ['kind', 'all-day'], ['kind', 'timed']].map(([filter, value]) => element({ filter, value }));
   const timers = new Map();
+  const appBar = el('app-bar');
+  const caption = el('caption');
+  caption.textContent = 'Standard';
+  const mobile = { matches: true };
+  const menuLevels = element();
+  el('menu-popup').querySelector = selector => selector === '.menu-levels' ? menuLevels : null;
+  const document = {
+    activeElement: { closest: () => null, matches: () => false },
+    getElementById: el, querySelector: selector => selector === '.app-bar' ? appBar : null, body: el('body'),
+    querySelectorAll: selector => selector === '.section-caption' ? [caption] : selector === '.filter-chip' ? chips : []
+  };
   const context = vm.createContext({
-    String, Array, parseFloat, HTMLElement: Object, getComputedStyle: () => ({ getPropertyValue: () => '200ms' }),
+    String, Array, URL, parseFloat, HTMLElement: Object, getComputedStyle: () => ({ getPropertyValue: () => "200ms" }),
     setTimeout: callback => { const id = Symbol(); timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id), requestAnimationFrame: callback => callback(),
-    document: { activeElement: null, getElementById: el, querySelector: selector => selector === 'dialog[open]' ? null : el('app-bar'), body: el('body') },
-    eventFilterState: state, filterChips: chips, eventSearchInput: el('event-search'),
-    eventFilterReset: el('event-filter-reset'), eventFilterStatus: el('event-filter-status'),
-    searchToggleBtn: el('search-toggle-btn'), searchDock: el('event-search-panel'), searchClearBtn: el('event-search-clear'),
-    searchDockOpen: false, searchCloseTimer: null, searchInputTimer: null, activeTab: 0,
-    listCaptions: [el('caption')], defaultListCaptions: ['Standard'], reducedMotionQuery: { matches: false },
-    menuPopup: el('menu-popup'), menuLevel: 'root', menuModalActive: false,
-    mobileMenuQuery: { matches: true }, backdrop: el('backdrop'),
-    recoveryDialog: { open: false }, aboutDialog: { open: false }, editSheet: el('edit-sheet'), detailSheet: el('detail-sheet'),
-    getOpenSheet: () => null, setModalBackgroundInert: inert => { el('app').inert = inert; },
-    renderEvents: () => vm.runInContext('updateEventFilterStatus(2, 5, getEventFilter()); updateSearchTriggerState();', context)
+    document, window: { matchMedia: query => query === "(max-width: 600px)" ? mobile : { matches: false } },
+    markInert: inert => { el('app').inert = inert; }
   });
-  context.trapFocus = () => {};
-  context.tabBar = { contains: () => false };
-  context.document.activeElement = { closest: () => null, matches: () => false };
-  const helpers = source.slice(source.indexOf('function normalizeSearchText(value) {'), source.indexOf('function getEventRenderKey(event) {'));
-  const ui = source.slice(source.indexOf('function setSearchDockOpen('), source.indexOf('/* ── PREFERENCES'));
-  const keyboard = source.slice(source.indexOf('function handleGlobalKeydown(event) {'), source.indexOf('function trapFocus(event) {'));
-  vm.runInContext(helpers + ui + keyboard, context);
+  loadUi(context, 'https://example.test/search/app.js');
+  vm.runInContext('setModalBackgroundInert = markInert; renderEvents = () => updateSearchTriggerState(updateEventFilterStatus(2, 5, getEventFilter())); bindSearchControls();', context);
+  const state = vm.runInContext('eventFilterState', context);
   return { context, state, chips, el, timers, run: code => vm.runInContext(code, context), focus: () => focus };
 }
 
 test('P19: Chips bilden alte Filterwerte ab, sind exklusiv und abwählbar', () => {
   const f = fixture();
-  const handler = source.slice(source.indexOf('    const { filter, value } = chip.dataset;'), source.indexOf("  document.getElementById('menu-close-btn').addEventListener"));
-  const body = handler.slice(0, handler.lastIndexOf('  }));'));
-  const click = index => { f.context.chip = f.chips[index]; f.run(`(() => { ${body} })()`); };
+  const click = index => f.chips[index].dispatch('click');
   click(0); click(2);
   assert.equal(f.run('getEventFilter().time'), 'future');
   assert.equal(f.run('getEventFilter().kind'), 'all-day');
@@ -136,8 +135,6 @@ test('P19: Datenaktionen liegen ausschließlich auf Ebene zwei, alle IDs bleiben
   }
   assert.match(data, /class="menu-group menu-danger-group"[^>]+aria-labelledby="danger-heading"/);
   assert.match(data, /id="recovery-btn"[\s\S]*<\/section>\s*<section class="menu-group menu-danger-group"[\s\S]*id="clear-btn"/);
-  assert.match(source, /async clearAll\(\) \{\s*this\.ui\.openRecovery\(\)/);
-  assert.match(source, /function prepareRecoveryDeletion\(variant\)/);
   assert.match(markup, /id="recovery-confirm-btn"/);
   assert.doesNotMatch(markup, /event-time-filter|event-kind-filter|class="event-filter"/);
   assert.match(markup, /id="event-search"[^>]+aria-label="Ereignisse durchsuchen"/);
@@ -182,10 +179,8 @@ test('P19: Suchkürzel respektieren Eingabefelder, Rechner und Menü', () => {
 
 test('P19: Eingaben bündeln Rendern und Zurücksetzen verwirft ausstehende Eingaben', () => {
   const f = fixture();
-  const start = source.indexOf("  eventSearchInput.addEventListener('input', () => {");
-  const body = source.slice(source.indexOf('{', start) + 1, source.indexOf('  });', start));
-  f.run(`(() => { ${body} })()`);
-  f.run(`(() => { ${body} })()`);
+  f.el('event-search').dispatch('input');
+  f.el('event-search').dispatch('input');
   assert.equal(f.timers.size, 1);
   f.run('resetEventFilters()');
   assert.equal(f.timers.size, 0);

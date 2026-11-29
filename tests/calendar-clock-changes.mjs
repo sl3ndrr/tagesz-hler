@@ -1,38 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as calendar from '../app/calendar.mjs';
+import { loadUi } from './helpers/ui-context.mjs';
 
-const projectRoot = resolve(import.meta.dirname, '..');
-const appSource = readFileSync(resolve(projectRoot, 'app.js'), 'utf8');
-
-function sourceBetween(startMarker, endMarker) {
-  const start = appSource.indexOf(startMarker);
-  const end = appSource.indexOf(endMarker, start);
-  assert.notEqual(start, -1, `Startmarke fehlt: ${startMarker}`);
-  assert.notEqual(end, -1, `Endmarke fehlt: ${endMarker}`);
-  return appSource.slice(start, end);
+function uiFixture({ document, ...globals } = {}) {
+  const context = vm.createContext({
+    URL, window: { matchMedia: () => ({ matches: false }) },
+    document: { getElementById: () => ({}), querySelectorAll: () => [], querySelector: () => null, ...document },
+    ...globals
+  });
+  loadUi(context, 'https://example.test/calendar/app.js');
+  return { context, run: code => vm.runInContext(code, context) };
 }
 
-function createCalendarContext() {
-  const civilSource = sourceBetween('const MS_PER_SECOND', '/* ── CALCULATOR ── */');
-  const differenceSource = sourceBetween(
-    'function resolveCompatibleZonedComponents',
-    'const flipClockStates'
-  );
-  const context = vm.createContext({ Date, Intl, Map, Math, Number, Object, Set, String });
-  vm.runInContext(`${civilSource}\n${differenceSource}\n
-    this.resolveZonedDateTime = resolveZonedDateTime;
-    this.getZonedParts = getZonedParts;
-    this.addZonedCalendarUnit = addZonedCalendarUnit;
-    this.countWholeInstantUnits = countWholeInstantUnits;
-    this.getDiff = getDiff;
-  `, context);
-  return context;
-}
-
-const calendar = createCalendarContext();
 const allUnits = ['years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds'];
 
 function values(diff) {
@@ -108,23 +89,15 @@ test('klemmt Monatsenden und Schalttage weiterhin kalendergerecht', () => {
 
 function createTemporalTrackerContext() {
   let timeZone = 'Europe/Berlin';
-  const trackerSource = sourceBetween('function getMonotonicTime', 'function detailNeedsSecondUpdates');
-  const context = vm.createContext({
-    Date,
-    Math,
-    CLOCK_JUMP_TOLERANCE_MS: 5000,
-    getSystemTimeZone: () => timeZone,
-    formatInstantDateKey: instant => new Date(instant).toISOString().slice(0, 10),
-    performance: { now: () => 0 }
-  });
-  vm.runInContext(`${trackerSource}\nthis.TemporalContextTracker = TemporalContextTracker;`, context);
-  return { context, setTimeZone: value => { timeZone = value; } };
+  const { context, run } = uiFixture({ performance: { now: () => 0 } });
+  context.getSystemTimeZone = () => timeZone;
+  return { Tracker: run('TemporalContextTracker'), setTimeZone: value => { timeZone = value; } };
 }
 
 test('erkennt Vorwärts- und Rückwärtssprünge der sichtbaren Systemuhr', () => {
-  const { context } = createTemporalTrackerContext();
+  const { Tracker } = createTemporalTrackerContext();
   const start = Date.UTC(2026, 5, 1, 12);
-  const tracker = new context.TemporalContextTracker(start, 1000);
+  const tracker = new Tracker(start, 1000);
 
   assert.equal(tracker.observe(start + 30_000, 31_000).changed, false);
   const forward = tracker.observe(start + 2 * 86_400_000, 61_000);
@@ -139,9 +112,9 @@ test('erkennt Vorwärts- und Rückwärtssprünge der sichtbaren Systemuhr', () =
 });
 
 test('erkennt Mitternacht und einen Wechsel der Systemzeitzone', () => {
-  const { context, setTimeZone } = createTemporalTrackerContext();
-  const beforeMidnight = Date.UTC(2026, 5, 1, 23, 59, 50);
-  const tracker = new context.TemporalContextTracker(beforeMidnight, 1000);
+  const { Tracker, setTimeZone } = createTemporalTrackerContext();
+  const beforeMidnight = Date.UTC(2026, 5, 1, 21, 59, 50);
+  const tracker = new Tracker(beforeMidnight, 1000);
 
   const midnight = tracker.observe(beforeMidnight + 20_000, 21_000);
   assert.equal(midnight.changed, true);
@@ -157,56 +130,49 @@ test('erkennt Mitternacht und einen Wechsel der Systemzeitzone', () => {
 });
 
 function createCadenceContext() {
-  const cadenceSource = sourceBetween('function detailNeedsSecondUpdates', 'function tick');
   const state = {
     detailOpen: false,
     detailEvent: null,
     listNeedsSeconds: false
   };
-  const context = vm.createContext({
-    ACTIVE_UPDATE_INTERVAL_MS: 1000,
-    TEMPORAL_CHECK_INTERVAL_MS: 30_000,
-    sheetState: { detailId: null },
-    detailSheet: { classList: { contains: () => state.detailOpen } },
-    eventStore: { getEvent: () => state.detailEvent },
-    eventRenderer: { needsSecondUpdates: () => state.listNeedsSeconds },
-    liveScheduler: null
+  const { run } = uiFixture({
+    liveStore: { getEvent: () => state.detailEvent },
+    liveRenderer: { needsSecondUpdates: () => state.listNeedsSeconds },
+    document: { getElementById: () => ({ classList: { contains: () => state.detailOpen } }) }
   });
-  vm.runInContext(`${cadenceSource}\nthis.getLiveUpdateIntervalMs = getLiveUpdateIntervalMs;`, context);
-  return { context, state };
+  run('eventStore = liveStore; eventRenderer = liveRenderer;');
+  return { interval: run('getLiveUpdateIntervalMs'), sheetState: run('sheetState'), state };
 }
 
 test('verwendet für leere und reine Ganztagslisten keinen Sekundentakt', () => {
-  const { context, state } = createCadenceContext();
-  assert.equal(context.getLiveUpdateIntervalMs(), 30_000);
+  const { interval, sheetState, state } = createCadenceContext();
+  assert.equal(interval(), 30_000);
   state.detailOpen = true;
-  context.sheetState.detailId = 'all-day';
+  sheetState.detailId = 'all-day';
   state.detailEvent = { kind: 'all-day', units: ['days'], refDate: '' };
-  assert.equal(context.getLiveUpdateIntervalMs(), 30_000);
+  assert.equal(interval(), 30_000);
 });
 
 test('aktiviert den Sekundentakt nur für sichtbaren Sekunden- oder Fortschrittsbedarf', () => {
-  const { context, state } = createCadenceContext();
+  const { interval, sheetState, state } = createCadenceContext();
   state.listNeedsSeconds = true;
-  assert.equal(context.getLiveUpdateIntervalMs(), 1000);
+  assert.equal(interval(), 1000);
 
   state.listNeedsSeconds = false;
   state.detailOpen = true;
-  context.sheetState.detailId = 'timed';
+  sheetState.detailId = 'timed';
   state.detailEvent = { kind: 'timed', units: ['minutes'], refDate: '' };
-  assert.equal(context.getLiveUpdateIntervalMs(), 30_000);
+  assert.equal(interval(), 30_000);
 
   state.detailEvent = { kind: 'timed', units: ['seconds'], refDate: '' };
-  assert.equal(context.getLiveUpdateIntervalMs(), 1000);
+  assert.equal(interval(), 1000);
   state.detailEvent = { kind: 'timed', units: ['minutes'], refDate: '2026-01-01' };
-  assert.equal(context.getLiveUpdateIntervalMs(), 1000);
+  assert.equal(interval(), 1000);
 });
 
 test('bewertet nur sichtbare Karten als sekündlich aktualisierungsbedürftig', () => {
-  const rendererSource = sourceBetween('class EventListRenderer', 'function renderEvents');
-  const context = vm.createContext({});
-  vm.runInContext(`${rendererSource}\nthis.EventListRenderer = EventListRenderer;`, context);
-  const renderer = Object.create(context.EventListRenderer.prototype);
+  const { run } = uiFixture();
+  const renderer = Object.create(run('EventListRenderer').prototype);
   renderer.views = new Map([
     ['hidden', {
       isVisible: false,
@@ -227,7 +193,6 @@ test('bewertet nur sichtbare Karten als sekündlich aktualisierungsbedürftig', 
 });
 
 test('pausiert den Live-Timer verborgen und prüft beim Wiedereinblenden sofort', () => {
-  const schedulerSource = sourceBetween('class SelfCorrectingScheduler', 'function nextLocalDayBoundary');
   let nextTimerId = 0;
   const timers = new Map();
   const listeners = new Map();
@@ -236,7 +201,7 @@ test('pausiert den Live-Timer verborgen und prüft beim Wiedereinblenden sofort'
     addEventListener: (type, listener) => listeners.set(type, listener),
     removeEventListener: type => listeners.delete(type)
   };
-  const context = vm.createContext({
+  const { context, run } = uiFixture({
     Date,
     Math,
     document,
@@ -247,19 +212,18 @@ test('pausiert den Live-Timer verborgen und prüft beim Wiedereinblenden sofort'
     },
     clearTimeout: id => timers.delete(id)
   });
-  vm.runInContext(`${schedulerSource}\nthis.SelfCorrectingScheduler = SelfCorrectingScheduler;`, context);
-
+  const Scheduler = run('SelfCorrectingScheduler');
   const calls = [];
-  const scheduler = new context.SelfCorrectingScheduler(force => calls.push(force), 30_000);
+  const scheduler = new Scheduler(force => calls.push(force), 30_000);
   scheduler.start();
   assert.deepEqual(calls, [true]);
   assert.equal(timers.size, 1);
 
-  document.hidden = true;
+  context.document.hidden = true;
   listeners.get('visibilitychange')();
   assert.equal(timers.size, 0);
 
-  document.hidden = false;
+  context.document.hidden = false;
   listeners.get('visibilitychange')();
   assert.deepEqual(calls, [true, true]);
   assert.equal(timers.size, 1);

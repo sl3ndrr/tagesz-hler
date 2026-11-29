@@ -78,6 +78,12 @@
     <button type="button" class="m3-btn ripple-host" id="recovery-status-btn">Datenrettung öffnen</button>
   </div>
   <p class="backup-status" id="backup-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <button type="button" class="m3-btn ripple-host" id="backup-recovery-btn" hidden>Rohdaten in der Datenrettung öffnen</button>
+  <div id="calendar-export-status" hidden>
+    <label for="calendar-export-progress">Kalenderexport</label>
+    <progress id="calendar-export-progress" max="1" value="0"></progress>
+    <button type="button" class="m3-btn ripple-host" id="calendar-export-cancel-btn">Abbrechen</button>
+  </div>
 
   <div class="tab-bar" id="tab-bar" role="tablist" aria-label="Bereiche" aria-orientation="horizontal">
     <button type="button" class="tab-item active ripple-host" id="tab-future" data-tab="0" role="tab" aria-selected="true" aria-controls="tab-0">
@@ -414,6 +420,6 @@
 <input type="file" id="file-input" accept=".json,application/json" hidden>
 <input type="file" id="img-file-input" accept="image/*">
 
-<script src="./app.js"></script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>
