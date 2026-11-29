@@ -11,6 +11,9 @@ const root = resolve(import.meta.dirname, '..');
 test('Versionsmodell enthält gültige Veröffentlichungen und die aktuelle Nummer', () => {
   assert.ok(releases.length > 0);
   assert.equal(version, releases[0].version);
+  const firstRelease = releases.findIndex(release => release.version === '1.0');
+  const followUp = releases.findIndex(release => release.version === '1.1');
+  assert.ok(followUp >= 0 && followUp < firstRelease);
   releases.forEach(release => {
     assert.ok(typeof release.version === 'string' && release.version.length > 0);
     assert.match(release.date, /^\d{4}-\d{2}-\d{2}$/);
@@ -26,7 +29,7 @@ test('sichtbare Version wird ausschließlich zur Laufzeit im Einstellungsmenü g
   assert.doesNotMatch(header, /id="version-btn"/);
   assert.match(html, /id="about-dialog"[^>]*aria-labelledby="about-heading"/);
   assert.doesNotMatch(html, /<footer\b[^>]*class="app-footer"/);
-  assert.doesNotMatch(html, /<button[^>]*id="version-btn"[^>]*>\s*1\.0/);
+  assert.match(html, /<button[^>]*id="version-btn"[^>]*>\s*<\/button>/);
 });
 
 test('Über-Dialog zentriert sich und verwischt den Backdrop', () => {
@@ -71,7 +74,9 @@ test('Escape und beide Schließen-Knöpfe führen zum Einstellungsbutton zurück
       },
       restoreModalFocus(target) { target.focus(); }
     });
-    assert.match(get('version-btn')['aria-label'], /Version .*Änderungen anzeigen/);
+    assert.equal(get('version-btn').textContent, version);
+    assert.equal(get('version-btn')['aria-label'], `Version ${version} – Änderungen anzeigen`);
+    assert.equal(get('about-heading').textContent, version);
     for (const button of [null, 'about-close-btn', 'about-close-bottom-btn']) {
       openMenu = true;
       get('version-btn').dispatch('click');

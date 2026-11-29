@@ -218,10 +218,10 @@ Die Paketprotokolle halten die damaligen Prüfergebnisse und offenen Geräteabna
 ## Nachbesserungen N1–N12
 
 Ausgangspunkt war der saubere `main` bei
-`aad093369fa24a2ca40430c956d624a4a6834481`. Der Nachbesserungsstand verwendet
-App-Shell `v27`. GitHub bestätigt die Merges für P17, P18 und P20 in der
-Übersicht. Die nachfolgenden Prüfungen beziehen sich auf den lokalen
-Nachbesserungsstand.
+`aad093369fa24a2ca40430c956d624a4a6834481`. Die Nachbesserungen wurden über
+[PR #34](https://github.com/sl3ndrr/tagesz-hler/pull/34) gemergt. Die
+nachfolgenden Prüfungen beziehen sich auf dessen App-Shell `v27`. GitHub
+bestätigt die Merges für P17, P18 und P20 in der Übersicht.
 
 | ID | Ergebnis | Nachweis |
 | --- | --- | --- |
@@ -255,7 +255,22 @@ Nachbesserungsstand.
   Der Browser meldete keine JavaScript-, CSP-, Trusted-Types- oder
   Schriftdekodierungsfehler.
 
+- [CI-Lauf #105](https://github.com/sl3ndrr/tagesz-hler/actions/runs/46254916598)
+  bestätigte die Regressionen und die Prüfung des Pages-Artefakts in PR #34.
+  Upload und Deployment wurden im PR-Lauf übersprungen.
+
 Offen bleiben Abnahmen auf physischen Mobilgeräten, mit einem Screenreader,
 in weiteren Browser-Engines und mit Importen in Apple Kalender, Google Kalender
-und Outlook. Die GitHub-Actions-Ausführung und Pages-Veröffentlichung dieses
-Stands stehen aus.
+und Outlook.
+
+### Version 1.1
+
+Version 1.1 vom 29. November 2026 fasst die sichtbaren Änderungen aus N1–N12
+im Versionsdialog zusammen. Der Eintrag für 1.0 bleibt als ältere
+Veröffentlichung abrufbar. Die App-Shell verwendet `v28`, damit der
+aktualisierte Changelog auch offline bereitsteht.
+
+Für diesen Stand bestanden alle 146 Node-Tests und die statische Prüfung
+des Checkouts und des Pages-Artefakts. In Edge waren der neue Changelog,
+die aufklappbare Erstveröffentlichung und der Rückfokus bei 390 CSS-Pixeln
+online sowie bei 1280 CSS-Pixeln nach einem Offline-Neustart erreichbar.
