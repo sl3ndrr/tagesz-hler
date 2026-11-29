@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { readStyles } from './helpers/styles.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const styles = readFileSync(resolve(root, 'styles.css'), 'utf8');
-const app = readFileSync(resolve(root, 'app.js'), 'utf8');
+const styles = readStyles();
+const app = readFileSync(resolve(root, 'app/ui.mjs'), 'utf8');
 const index = readFileSync(resolve(root, 'index.html'), 'utf8');
 
 function hslToRgb(hue, saturation, lightness) {

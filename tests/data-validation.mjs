@@ -1,64 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
+import { DATA_LIMITS, createInstallation } from '../app/config.mjs';
+import { normalizeEvent, normalizeEventCollection, serializeEventCollection, utf8ByteLength } from '../app/event-data.mjs';
+import { EventRepository } from '../app/event-repository.mjs';
 
-const projectRoot = resolve(import.meta.dirname, '..');
-const appSource = readFileSync(resolve(projectRoot, 'app.js'), 'utf8');
-const dataStart = appSource.indexOf('function createEventId()');
-const dataEnd = appSource.indexOf('/* ── EVENT STORE ── */');
+const source = readFileSync(new URL('../app/ui.mjs', import.meta.url), 'utf8');
+const { keys, ...names } = createInstallation('https://example.test/data/app.js');
 
-assert.notEqual(dataStart, -1, 'Datenmodell fehlt in app.js');
-assert.notEqual(dataEnd, -1, 'Ende des Datenmodells fehlt in app.js');
-
-const dataSource = appSource.slice(dataStart, dataEnd);
-
-function createDataContext(maxEventDataBytes = 8 * 1024 * 1024) {
-  const storage = new Map();
-  const context = vm.createContext({
-    Array,
-    Date,
-    DOMException,
-    Error,
-    JSON,
-    Math,
-    Number,
-    Object,
-    String,
-    TextEncoder,
-    ALLOWED_UNITS: ['years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds'],
-    DATA_SCHEMA_VERSION: 2,
-    DATA_LIMITS: {
-      maxEvents: 1000,
-      maxEventDataBytes,
-      maxNameChars: 200,
-      maxDescriptionChars: 4000,
-      maxIdChars: 128,
-      maxImageSourceChars: 1_500_000,
-      maxTotalImageChars: 4_000_000,
-      maxUrlChars: 4096,
-      maxQuarantineEntries: 5,
-      maxQuarantineRawChars: 1_500_000
-    },
-    STORAGE_KEYS: { events: 'events', quarantine: 'quarantine', quarantineMeta: 'quarantine-meta' },
-    compareDateKeys: (left, right) => left.localeCompare(right),
-    getSystemTimeZone: () => 'Europe/Berlin',
-    isValidDateInput: value => /^\d{4}-\d{2}-\d{2}$/.test(value),
-    isValidTimeInput: value => value === '' || /^\d{2}:\d{2}$/.test(value),
-    isValidTimeZone: value => value === 'Europe/Berlin',
-    normalizeImageSource: value => typeof value === 'string' && value ? value : null,
-    resolveStartOfZonedDay: () => ({ instant: 0 }),
-    resolveZonedDateTime: () => ({ ok: true, instant: 1 }),
-    window: {
-      localStorage: {
-        getItem: key => storage.has(key) ? storage.get(key) : null,
-        setItem: (key, value) => storage.set(key, String(value))
-      }
-    }
-  });
-  vm.runInContext(`${dataSource}\nthis.normalizeEvent = normalizeEvent; this.normalizeEventCollection = normalizeEventCollection; this.EventRepository = EventRepository; this.serializeEventCollection = serializeEventCollection; this.utf8ByteLength = utf8ByteLength;`, context);
-  return { context, storage };
+function fixture() {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const locks = { request: async (_name, _options, read) => read() };
+  const repository = () => new EventRepository({ keys, ...names }, { localStorage: storage, navigator: { locks } });
+  return { values, repository };
 }
 
 function event(overrides = {}) {
@@ -78,53 +33,60 @@ function event(overrides = {}) {
   };
 }
 
-test('weist ungültige ID-Typen kontrolliert in den Quarantänepfad', () => {
-  const { context, storage } = createDataContext();
-  storage.set('events', JSON.stringify([event({ id: { toString: null } })]));
+test('weist ungültige ID-Typen kontrolliert in den Quarantänepfad', async () => {
+  const { values, repository } = fixture();
+  values.set(keys.events, JSON.stringify([event({ id: { toString: null } })]));
 
-  const snapshot = new context.EventRepository().loadCurrent();
+  const snapshot = await repository().loadWithRecovery();
 
   assert.equal(snapshot.ok, true);
   assert.equal(snapshot.events.length, 0);
   assert.match(snapshot.warning, /ungültige Ereignisse/);
-  assert.equal(JSON.parse(storage.get('quarantine')).entries[0].stage, 'partial-validation');
+  assert.equal(JSON.parse(values.get(keys.quarantine)).entries[0].stage, 'partial-validation');
 });
 
 test('lehnt vorhandene optionale Werte mit falschem Typ ab, akzeptiert aber leere Altformate', () => {
-  const { context } = createDataContext();
+  assert.equal(normalizeEventCollection([event({ time: 123 })]).invalidCount, 1);
+  assert.equal(normalizeEventCollection([event({ refDate: 123 })]).invalidCount, 1);
 
-  assert.equal(context.normalizeEventCollection([event({ time: 123 })]).invalidCount, 1);
-  assert.equal(context.normalizeEventCollection([event({ refDate: 123 })]).invalidCount, 1);
-
-  const legacy = context.normalizeEvent(event({ id: 17, time: null, refDate: null, kind: undefined }));
+  const legacy = normalizeEvent(event({ id: 17, time: null, refDate: null, kind: undefined }));
   assert.equal(legacy.id, '17');
   assert.equal(legacy.kind, 'all-day');
   assert.equal(legacy.time, '');
   assert.equal(legacy.refDate, '');
 });
 
+test('vergibt kollisionsfreie IDs für unveränderte Legacy-Rohdaten ohne Schreibzugriff', () => {
+  const { values, repository } = fixture();
+  const raw = JSON.stringify([undefined, '', 'x'.repeat(129), 'dup', 'dup', 17, 'legacy-0'].map(id => event({ id })));
+  values.set(keys.events, raw);
+  const a = repository();
+  const b = repository();
+  const identify = repository => Array.from(repository.loadCurrent().events, event => event.id);
+  const ids = identify(a);
+  assert.deepEqual(identify(a), ids);
+  assert.deepEqual(identify(b), ids);
+  assert.equal(new Set(ids).size, 7);
+  assert.deepEqual([ids[3], ids[5], ids[6]], ['dup', '17', 'legacy-0']);
+  assert.equal(values.get(keys.events), raw);
+  assert.equal(values.size, 1);
+});
+
 test('misst Unicode am formatierten Exportformat in UTF-8-Bytes', () => {
-  const { context } = createDataContext(600);
-  const unicode = event({ name: 'Ärger 😀 東京'.repeat(10) });
-  const exported = context.serializeEventCollection([unicode], true);
-
-  assert.equal(context.utf8ByteLength(exported), Buffer.byteLength(exported, 'utf8'));
-  assert.equal(context.normalizeEventCollection(JSON.parse(exported)).ok, true);
-
-  const emptyExport = context.serializeEventCollection([event({ img: '' })], true);
-  const exactImage = 'a'.repeat(600 - context.utf8ByteLength(emptyExport));
-  const exactExport = context.serializeEventCollection([event({ img: exactImage })], true);
-  assert.equal(context.utf8ByteLength(exactExport), 600);
-  assert.equal(context.normalizeEventCollection(JSON.parse(exactExport)).ok, true);
-  assert.equal(context.normalizeEventCollection([event({ img: `${exactImage}a` })]).code, 'data-too-large');
-  assert.equal(context.normalizeEventCollection([event({ img: '😀'.repeat(120) })]).code, 'data-too-large');
+  const input = Array.from({ length: DATA_LIMITS.maxEvents }, (_, index) => event({ id: String(index), desc: '界'.repeat(4000) }));
+  const exported = serializeEventCollection(input, true);
+  assert.equal(utf8ByteLength(exported), Buffer.byteLength(exported, 'utf8'));
+  assert.ok(exported.length < DATA_LIMITS.maxEventDataBytes);
+  assert.ok(utf8ByteLength(exported) > DATA_LIMITS.maxEventDataBytes);
+  assert.equal(normalizeEventCollection(input).code, 'data-too-large');
+  assert.equal(normalizeEventCollection(input.map(item => ({ ...item, desc: 'a'.repeat(4000) }))).ok, true);
 });
 
 test('enthält nur einen DST-Aktualisierungspfad und prüft native Teilschritte vor Leerwerten', () => {
-  assert.doesNotMatch(appSource, /eventDateInput\.addEventListener\('input', updateDateTimeDisambiguation\)/);
-  assert.doesNotMatch(appSource, /eventTimeInput\.addEventListener\('input', updateDateTimeDisambiguation\)/);
-  assert.match(appSource, /eventDateInput\.validity\.badInput/);
-  assert.match(appSource, /eventTimeInput\.validity\.badInput/);
-  assert.match(appSource, /eventRefDateInput\.validity\.badInput/);
-  assert.match(appSource, /field === eventDateInput \|\| field === eventTimeInput \|\| field === dstChoiceInput/);
+  assert.doesNotMatch(source, /eventDateInput\.addEventListener\('input', updateDateTimeDisambiguation\)/);
+  assert.doesNotMatch(source, /eventTimeInput\.addEventListener\('input', updateDateTimeDisambiguation\)/);
+  assert.match(source, /eventDateInput\.validity\.badInput/);
+  assert.match(source, /eventTimeInput\.validity\.badInput/);
+  assert.match(source, /eventRefDateInput\.validity\.badInput/);
+  assert.match(source, /field === eventDateInput \|\| field === eventTimeInput \|\| field === dstChoiceInput/);
 });

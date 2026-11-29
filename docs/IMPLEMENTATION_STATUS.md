@@ -3,7 +3,7 @@
 Diese Datei ist die zentrale Übergabe zwischen den Arbeitspaketen des Umsetzungsplans. Sie wird mit jeder Umsetzung im selben Pull Request aktualisiert. Folgepakete prüfen den aktuellen `main` und lesen zusätzlich die verlinkten Abschlussberichte der direkten Voraussetzungen.
 
 **Ausgangsstand:** `081d5abf3e04f85b4b00d9df3f8af1d2c64cd454`  
-**Stand:** 2026-09-18
+**Stand:** 2026-11-29
 **Statuswerte:** `Geplant` · `In Arbeit` · `Gemergt` · `Blockiert` · `Entfällt`
 
 ## Arbeitsregeln
@@ -34,10 +34,12 @@ Diese Datei ist die zentrale Übergabe zwischen den Arbeitspaketen des Umsetzung
 | P14 | Ereignisse suchen und filtern | C1 | Gemergt | P11 | [PR #18](https://github.com/sl3ndrr/tagesz-hler/pull/18) / `8a3b4634afe0637f51937d73592f393f53cc012d` |
 | P15 | Vollständiges Backup mit Einstellungen | C3 (Backup) | Gemergt | P06, P07, P09 | [PR #19](https://github.com/sl3ndrr/tagesz-hler/pull/19) / `53bf80c6592136184edebb880ceaba6498110181` |
 | P16 | Jährlich wiederkehrende Ereignisse | C2 | Gemergt | P03, P06, P09, P11; P15, falls das Backup bereits existiert | [PR #21](https://github.com/sl3ndrr/tagesz-hler/pull/21) / `fca279e17399c552e7c2c9896c5f60b3d6d854aa` |
-| P17 | Kalenderexport als ICS | C3 (ICS) | Gemergt | P03, P06; P16 bei vorhandenen jährlichen Wiederholungen | [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23) / `<TATSÄCHLICHER_MERGE_COMMIT>` |
-| P18 | Installation und Direktzugriffe verbessern | C4 | Gemergt | P04, P05, P12 | [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25) / `<TATSÄCHLICHER_MERGE_COMMIT>` |
+| P17 | Kalenderexport als ICS | C3 (ICS) | Gemergt | P03, P06; P16 bei vorhandenen jährlichen Wiederholungen | [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23) / `78d713bf1f62eee8a00d6677aee0775223578f9d` |
+| P18 | Installation und Direktzugriffe verbessern | C4 | Gemergt | P04, P05, P12 | [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25) / `ee4dfa6af00c7838b79d5cf4d7dfd094c123e044` |
 | P19 | Suche und Menü neu gestalten (Material 3 Expressive) | Platzbedarf, Menüstruktur | Gemergt | P05, P11, P14 | [PR #27](https://github.com/sl3ndrr/tagesz-hler/pull/27) / `4a5cc9d918d8b7be9e898d333942089107a1e9e5` |
-| P20 | Versionsanzeige und Changelog | Produktversion und Veröffentlichung | In Arbeit | keine | [PR #30](https://github.com/sl3ndrr/tagesz-hler/pull/30) / noch nicht gemergt |
+| P20 | Versionsanzeige und Changelog | Produktversion und Veröffentlichung | Gemergt | keine | [PR #30](https://github.com/sl3ndrr/tagesz-hler/pull/30) / `5be190205771e7f8a032cf8c8c4868cd9321028f` |
+
+Die Paketprotokolle halten die damaligen Prüfergebnisse und offenen Geräteabnahmen fest. Die Nachbesserungen haben einen eigenen Prüfstand am Ende dieser Datei.
 
 ## Paketprotokoll
 
@@ -168,20 +170,20 @@ Diese Datei ist die zentrale Übergabe zwischen den Arbeitspaketen des Umsetzung
 ### P17 – Kalenderexport als ICS
 
 - **Status:** Gemergt
-- **PR / Merge-Commit:** [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23), tatsächlicher Merge-Commit `<TATSÄCHLICHER_MERGE_COMMIT>`, getesteter Branch-Commit `a11e4163ef5a552a8481d49fa687fa5b65239e67`; [Actions #76](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35353618746) erfolgreich, statische PWA-Prüfung und 107/107 Regressionen erfolgreich, Deploy übersprungen.
+- **PR / Merge-Commit:** [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23), tatsächlicher Merge-Commit `78d713bf1f62eee8a00d6677aee0775223578f9d`, getesteter Branch-Commit `a11e4163ef5a552a8481d49fa687fa5b65239e67`; [Actions #76](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35353618746) erfolgreich, statische PWA-Prüfung und 107/107 Regressionen erfolgreich, Deploy übersprungen.
 - **Abschlussbericht:** Vollständiger Bericht in der PR-Beschreibung. Lokaler RFC-5545-orientierter UTF-8-Export mit stabilen UIDs, CRLF/75-Oktett-Faltung und Textmaskierung; Ganztage als Datum, einzelne Uhrzeiten als eindeutige UTC-Instants. Jährliche Regeln erhalten P16-Schaltag, Ereigniszone, Fold-Wahl und Lückenverschiebung durch RRULE plus gezielte EXDATE/UTC-RDATE-Korrekturen bis 9999. JSON-Export, Vollbackup und lokale Daten bleiben unverändert; App-Shell `v19`.
 - **Prüfstand:** Syntaxprüfungen und 4/4 P17-Regressionen erfolgreich; 105/105 lokal ausführbare Regressionen erfolgreich. Der vollständige lokale statische Lauf scheitert ausschließlich an nicht materialisierten, unveränderten PNG-/WOFF2-Assets. [Actions #75](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35353413189) auf Branch-Commit `231641e2bc099689f1967307578841c3f69f3157` tatsächlich beobachtet: statische PWA-Prüfung und 107/107 Regressionen erfolgreich, Deploy übersprungen. Reale Browser-/Download-/Offline-/Tastatur-/Screenreader- und Apple-/Google-/Outlook-Importprüfungen nicht ausgeführt.
 - **Übergabe an Folgepakete:** Jährliche Uhrzeitserien setzen beim Import die IANA-Zeitzonendatenbank des Kalenderprogramms voraus; keine bis 9999 ausgeschriebene VTIMEZONE. Viele DST-Sonderjahre können Exportdauer und Dateigröße erhöhen. ICS-Import, Konten und Synchronisation bleiben außerhalb des Scopes. Der zuvor offene P15-Merge-Platzhalter ist mit `53bf80c6592136184edebb880ceaba6498110181` berichtigt.
-- **Vorformulierter Nachtrag – ausschließlich nach tatsächlichem Merge:** Überblick auf `Gemergt` setzen und [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23) / `<TATSÄCHLICHER_MERGE_COMMIT>` eintragen. Im P17-Protokoll: `Status: Gemergt; PR / Merge-Commit: https://github.com/sl3ndrr/tagesz-hler/pull/23, tatsächlicher Merge-Commit <TATSÄCHLICHER_MERGE_COMMIT>, getesteter Branch-Commit <LETZTER_GETESTETER_BRANCH_COMMIT>; <BEOBACHTETER_CI_LAUF_LINK>, <BEOBACHTETER_CI_STATUS>.` Offene praktische Prüfungen beibehalten, sofern sie nicht tatsächlich ausgeführt wurden.
+- **Historischer Entwurf für den Merge-Nachtrag:** Überblick auf `Gemergt` setzen und [PR #23](https://github.com/sl3ndrr/tagesz-hler/pull/23) / `<TATSÄCHLICHER_MERGE_COMMIT>` eintragen. Im P17-Protokoll: `Status: Gemergt; PR / Merge-Commit: https://github.com/sl3ndrr/tagesz-hler/pull/23, tatsächlicher Merge-Commit <TATSÄCHLICHER_MERGE_COMMIT>, getesteter Branch-Commit <LETZTER_GETESTETER_BRANCH_COMMIT>; <BEOBACHTETER_CI_LAUF_LINK>, <BEOBACHTETER_CI_STATUS>.` Offene praktische Prüfungen beibehalten, sofern sie nicht tatsächlich ausgeführt wurden.
 
 ### P18 – Installation und Direktzugriffe verbessern
 
 - **Status:** Gemergt
-- **PR / Merge-Commit:** [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25), tatsächlicher Merge-Commit `<TATSÄCHLICHER_MERGE_COMMIT>`, getesteter Branch-Commit `3611571d6302f4b8b6c07d5905f610e0894c490b`; [Actions #85](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35357257497) erfolgreich, Deploy übersprungen.
+- **PR / Merge-Commit:** [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25), tatsächlicher Merge-Commit `ee4dfa6af00c7838b79d5cf4d7dfd094c123e044`, getesteter Branch-Commit `3611571d6302f4b8b6c07d5905f610e0894c490b`; [Actions #85](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35357257497) erfolgreich, Deploy übersprungen.
 - **Abschlussbericht:** Manifest-Screenshot mit synthetischen Beispieldaten und Herkunftsnachweis, relative Direktzugriffe für den vorhandenen Ereigniseditor und Rechner sowie eine eng begrenzte Verarbeitung von `action=new-event` und `action=calculator`. Unbekannte Parameter werden ignoriert. Screenshot-Asset in der App-Shell, `CACHE_VERSION` `v20`; keine neue Cache-Strategie.
 - **Übergabe an Folgepakete:** Weitere Direktstarts nur relativ und über eine bekannte Parameterliste ergänzen; unbekannte Werte wirkungslos lassen. Ersetzte Screenshot-Assets benötigen einen aktualisierten Herkunftsnachweis, einen App-Shell-Eintrag und eine erhöhte Cache-Version. [Actions #83](https://github.com/sl3ndrr/tagesz-hler/actions/runs/35356969628) auf `6cb92df5ea996b92b2f7e9143981f900c4f68df1` erfolgreich; reale installierte/offline Browserprüfungen bleiben offen.
-- **Offener Punkt außerhalb P18:** P17 steht im Überblick auf `Gemergt`, enthält aber weiterhin den Merge-Commit-Platzhalter `<TATSÄCHLICHER_MERGE_COMMIT>`. Der tatsächliche Merge-Status und -Commit sind im zugehörigen Statusprozess zu verifizieren und nachzutragen.
-- **Vorformulierter Nachtrag – ausschließlich nach tatsächlichem Merge:** Überblick: `| P18 | Installation und Direktzugriffe verbessern | C4 | Gemergt | P04, P05, P12 | [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25) / \`<TATSÄCHLICHER_MERGE_COMMIT>\` |`. Protokoll: **Status:** Gemergt. **PR / Merge-Commit:** [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25), tatsächlicher Merge-Commit \`<TATSÄCHLICHER_MERGE_COMMIT>\`, getesteter Branch-Commit \`<LETZTER_GETESTETER_BRANCH_COMMIT>\`; \`<BEOBACHTETER_CI_LAUF_LINK>\`, \`<BEOBACHTETER_CI_STATUS>\`. Nicht ausgeführte reale Browser-/Offline-Prüfungen beibehalten.
+- **Historischer Hinweis aus P18:** P17 stand im Überblick auf `Gemergt`, enthält aber weiterhin den Merge-Commit-Platzhalter `<TATSÄCHLICHER_MERGE_COMMIT>`. Der bestätigte Merge-Commit steht in der aktuellen Übersicht.
+- **Historischer Entwurf für den Merge-Nachtrag:** Überblick: `| P18 | Installation und Direktzugriffe verbessern | C4 | Gemergt | P04, P05, P12 | [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25) / \`<TATSÄCHLICHER_MERGE_COMMIT>\` |`. Protokoll: **Status:** Gemergt. **PR / Merge-Commit:** [PR #25](https://github.com/sl3ndrr/tagesz-hler/pull/25), tatsächlicher Merge-Commit \`<TATSÄCHLICHER_MERGE_COMMIT>\`, getesteter Branch-Commit \`<LETZTER_GETESTETER_BRANCH_COMMIT>\`; \`<BEOBACHTETER_CI_LAUF_LINK>\`, \`<BEOBACHTETER_CI_STATUS>\`. Nicht ausgeführte reale Browser-/Offline-Prüfungen beibehalten.
 
 ### P19 – Suche und Menü neu gestalten (Material 3 Expressive)
 
@@ -203,12 +205,57 @@ Diese Datei ist die zentrale Übergabe zwischen den Arbeitspaketen des Umsetzung
 
 ### P20 – Versionsanzeige und Changelog
 
-- **Status:** In Arbeit – Implementierung und lokale Prüfungen abgeschlossen; Review, Browserabnahme und Merge stehen aus.
+- **Status:** Gemergt. Die damalige Browserabnahme blieb offen.
 - **Ausgangsstand:** `main` bei `c8fa7b95771cfe14e428ffbc778bf3b261e6c90e`; P19 ist laut GitHub gemergt. Der lokale Ausgangsbaum wurde mit GitHub-Tree `cb4bfe6b1b35b25772835acf57f35058e72e71fe` abgeglichen.
-- **PR / Merge-Commit:** [PR #30](https://github.com/sl3ndrr/tagesz-hler/pull/30), Branch `codex/p20-versionsanzeige-changelog`, erster Implementierungscommit `09394b807ef1659bb7724c97909e528db02a4222`. Kein Merge-Commit.
+- **PR / Merge-Commit:** [PR #30](https://github.com/sl3ndrr/tagesz-hler/pull/30), Branch `codex/p20-versionsanzeige-changelog`, erster Implementierungscommit `09394b807ef1659bb7724c97909e528db02a4222`. GitHub bestätigt Merge-Commit `5be190205771e7f8a032cf8c8c4868cd9321028f`.
 - **Änderungen und Gründe:** Ein ruhiger Textknopf in der Fußzeile aller Tabs öffnet einen nativen Dialog. `APP_RELEASES` in `app.js` liefert Nummer, lokalisiertes Datum, Kurztext, Änderungszeilen und bei späteren Versionen eingeklappte ältere Protokolle. Die Changelog-Knoten entstehen mit `createElement` und `textContent`; Escape, beide Schließen-Knöpfe und der Backdrop stellen den Fokus auf den Auslöser zurück. Geöffnete Sheets oder Menüs werden vorher geschlossen. `CACHE_VERSION` steigt vom tatsächlichen `v23` auf `v24`.
 - **Betroffene Dateien/Funktionen:** `index.html` (Fußzeile und Dialoghüllen), `styles.css` (Auslöser, Dialog, Bottom-Sheet, Bewegungs- und Kontrastpräferenzen), `app.js` (`APP_RELEASES`, `renderAboutDialog`, `openAboutDialog`, `closeAboutDialog`, Tastatur- und Menüschutz), `sw.js`, `README.md`, `tests/app-releases.mjs`, bestehende Test-Fixtures und dieser Statusbericht.
 - **Ausgeführte Tests:** `node --test tests/`: 123/123 erfolgreich. `node scripts/check-static-pwa.mjs`: erfolgreich, auch mit `PWA_BASE_SHA` gegen den lokalen Ausgangscommit. `node --check app.js`, `node --check sw.js`, `git diff --check`: erfolgreich. Quelltextauszug im VM-Kontext validiert Datenmodell und aktuelle Versionsnummer. Bestehende P19- und Datenrettungs-Fixtures berücksichtigen den neuen Dialog.
 - **Manuelle / visuelle Tests:** Nicht ausgeführt; ein lokaler Browser ist nicht installiert. Vor Merge am Gerät prüfen: 390 × 780 px mit FAB/Tab-Leiste, Tastatur und Fokus einschließlich Backdrop/Escape, Scrollen und Sticky-Kopf, vier Akzente hell/dunkel, reduzierte Bewegung, hoher Kontrast, erzwungene Farben sowie Offline-Update.
 - **Entscheidungen / Planabweichungen:** Der Textknopf nutzt `opacity: .85` statt `.6`, damit der gedämpfte Text auf hellen und dunklen Flächen lesbar bleibt. Tonale Badge-Flächen verwenden die geforderten Tokens; eine Kontur aus `--md-sys-color-outline` hebt ihre Begrenzung mit mehr als 3:1 vom Dialog ab, da die tonalen Füllungen selbst weniger als 3:1 Abstand haben. `v24` folgt dem tatsächlichen `v23` statt der im Auftrag vorausgesetzten `v21`. Die P19-Statuszeile wurde nach GitHub-Abgleich berichtigt.
 - **Restrisiken / offene Fragen:** Gerendertes Layout, Fokusablauf in echten Browsern und Badge-Kontrast unter Systemeinstellungen sind nicht praktisch geprüft. Keine offenen fachlichen Fragen. Nach Merge sind tatsächlicher Merge-Commit und beobachteter CI-Stand einzutragen; vorab keine Platzhalter als Fakten übernehmen.
+
+## Nachbesserungen N1–N12
+
+Ausgangspunkt war der saubere `main` bei
+`aad093369fa24a2ca40430c956d624a4a6834481`. Der Nachbesserungsstand verwendet
+App-Shell `v27`. GitHub bestätigt die Merges für P17, P18 und P20 in der
+Übersicht. Die nachfolgenden Prüfungen beziehen sich auf den lokalen
+Nachbesserungsstand.
+
+| ID | Ergebnis | Nachweis |
+| --- | --- | --- |
+| N1 | Ein gemeinsam gepacktes und geprüftes Pages-Artefakt für PR und Push, einschließlich `.nojekyll` und Manifest-Screenshot. Upload und Deploy sind auf Pushes nach `main` begrenzt. | Paketprüfung und Regression mit fehlendem Screenshot |
+| N2 | Reguläre Schreibpfade prüfen das gemeinsame Journal unter dem Installations-Lock. Die Wiederherstellung kann Commit, Rücknahme und Bereinigung ausführen. | Zwei geöffnete Stores mit fehlgeschlagener Journalbereinigung und erneutem Schreiben nach Bereinigung |
+| N3 | Beide Löschvarianten mit aktiven Ereignissen vergleichen den Rohstand aus der angezeigten Bestätigung. | Parallel angelegtes Ereignis und Rettungskopien bleiben erhalten; unveränderte Bestände lassen sich löschen |
+| N4 | Das Vollbackup exportiert einen frisch bestätigten Bestand einschließlich regulär leerer Sammlung. Bei Teilvalidierung, Lesefehler und offenem Journal ist der Rohdatenweg erreichbar. | Node-Downloadtest und Edge-Downloadtest für leeren und teilweise ungültigen Bestand |
+| N5 | Legacy-Ersatz-IDs sind reproduzierbar und kollisionsfrei. Gültige und numerische IDs werden weiter unterstützt. | Wiederholtes Lesen, zwei Stores, Bearbeiten, Löschen und echter Konflikt |
+| N6 | Änderungen am Worker und in der Vereinigung alter und neuer Shell-Dateien erzwingen eine numerisch höhere Version. Ein Installationsfehler lässt den aktiven Cache verfügbar. | Versionsregressionen, CacheStorage-Simulation und Edge-Update mit offenen alten Tabs |
+| N7 | Ein gemeinsamer Testbefehl für CI und lokal. GitHub-Merge-Stand und historische Prüfberichte sind getrennt dokumentiert. | Alle 19 fachlichen und statischen Testdateien laufen einschließlich `tests/app-releases.mjs` |
+| N8 | Unterbrechbarer ICS-Export mit Fortschritt, Abbruch und vollständigem Horizont. | SHA-256-Vergleich mit dem Serializer des Ausgangscommits und Edge-Test für Eingabe, Abbruch und erneuten Download |
+| N9 | Suche normalisiert auch `ẞ`. Trefferanzeige, Unterzeilen und Leerzustand folgen demselben Ergebnis. Ausgefilterte Modelle bleiben bis zur nächsten Zeitgrenze im Cache. | Such-, Cache- und UI-Regressionen einschließlich Terminübertritt bei geschlossener Suche |
+| N10 | Escape und beide Schließen-Knöpfe führen vom Versionsdialog zum sichtbaren Einstellungsbutton zurück. | Node-Dialogtest und Edge-Tastaturtest bei 390 und 1280 CSS-Pixeln einschließlich zugänglicher Beschriftung |
+| N11 | Dateileser und Bildprüfungen gelten für die aktuelle Dateiauswahl und Dialogöffnung. | Überholte Erfolgs-/Fehlerpfade, Abbruch, Ressourcenfreigabe und erneutes Öffnen im Test |
+| N12 | Nativer Moduleinstieg und aufgeteilte CSS-Kaskade. Installationspfad und Offline-Abhängigkeiten werden geprüft. | Artefaktprüfung, Edge-Start im Root und Unterpfad, Verzeichnis-, Dateistart und Direktstarts, lokale Fonts und Vergleich bei 390 und 1280 CSS-Pixeln |
+
+### Ausgeführte Prüfungen
+
+- Node.js 24.19.0 mit `node --test "tests/*.mjs"`. Paket 1 hatte 130
+  erfolgreiche Tests. Paket 2 hatte 138. Die abschließende Suite hatte 146
+  erfolgreiche Tests.
+- `node scripts/check-static-pwa.mjs` im Checkout, zusätzlich mit
+  `PWA_BASE_SHA=aad093369fa24a2ca40430c956d624a4a6834481`.
+  `node scripts/prepare-pages.mjs` erzeugte `_site`.
+  `node scripts/check-static-pwa.mjs _site` und `git diff --check`
+  waren erfolgreich.
+- Edge 158.0.4370.45 im isolierten Headless-Profil. Der lokale Server lieferte
+  das geprüfte Artefakt unter `/tagesz-hler/` und im Root aus. Kontrollierter
+  Offline-Neustart, beide Direktstarts, zwei Tabs mit konkurrierender
+  Bearbeitung und Update von v26 auf v27 mit offenem Entwurf waren erfolgreich.
+  Der Browser meldete keine JavaScript-, CSP-, Trusted-Types- oder
+  Schriftdekodierungsfehler.
+
+Offen bleiben Abnahmen auf physischen Mobilgeräten, mit einem Screenreader,
+in weiteren Browser-Engines und mit Importen in Apple Kalender, Google Kalender
+und Outlook. Die GitHub-Actions-Ausführung und Pages-Veröffentlichung dieses
+Stands stehen aus.

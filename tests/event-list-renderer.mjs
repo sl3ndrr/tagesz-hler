@@ -1,29 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
-
-const source = readFileSync(resolve(import.meta.dirname, '../app.js'), 'utf8');
-const cacheStart = source.indexOf('function getEventRenderKey(event) {');
-const cacheEnd = source.indexOf('class EventListRenderer {', cacheStart);
-const differenceStart = source.indexOf('function getCachedViewDifference(view, nowTime) {');
-const differenceEnd = source.indexOf('class EventListRenderer {', differenceStart);
-assert.ok(cacheStart >= 0 && cacheEnd > cacheStart, 'Renderer-Modellcache fehlt.');
-assert.ok(differenceStart >= 0 && differenceEnd > differenceStart, 'Differenzcache fehlt.');
-
-const cacheContext = vm.createContext({ Map, Set });
-vm.runInContext(`${source.slice(cacheStart, cacheEnd)}
-this.EventListModelCache = EventListModelCache;`, cacheContext);
-const differenceContext = vm.createContext({
-  eventDifference(event, model, nowTime) {
-    differenceContext.calls++;
-    return [{ unit: 'seconds', val: nowTime + model.offset + event.offset }];
-  },
-  calls: 0
-});
-vm.runInContext(`${source.slice(differenceStart, differenceEnd)}
-this.getCachedViewDifference = getCachedViewDifference;`, differenceContext);
+import { EventListModelCache, getCachedViewDifference } from '../app/event-list-model.mjs';
+import { createEventTimeModel } from '../app/calendar.mjs';
 
 function event(id, patch = {}) {
   return {
@@ -44,7 +22,7 @@ function prepare(cache, events, patch = {}, createModel) {
 }
 
 test('bereitet bei einer Einzeländerung nur das betroffene synthetische Ereignis neu vor', () => {
-  const cache = new cacheContext.EventListModelCache();
+  const cache = new EventListModelCache();
   let calls = 0;
   const createModel = item => ({ id: item.id, version: ++calls });
   const initial = [event('a'), event('b'), event('c')];
@@ -64,7 +42,7 @@ test('bereitet bei einer Einzeländerung nur das betroffene synthetische Ereigni
 });
 
 test('grenzt Modellzwischenwerte auf aktive Ereignisse ein und skaliert bei großen Sammlungen', () => {
-  const cache = new cacheContext.EventListModelCache();
+  const cache = new EventListModelCache();
   let calls = 0;
   const createModel = item => ({ id: item.id, version: ++calls });
   const initial = Array.from({ length: 400 }, (_, index) => event(`e-${index}`));
@@ -83,7 +61,7 @@ test('grenzt Modellzwischenwerte auf aktive Ereignisse ein und skaliert bei gro�
 });
 
 test('Zeit-, Tages- und Zeitzonenwechsel invalidieren die wiederverwendeten Modelle', () => {
-  const cache = new cacheContext.EventListModelCache();
+  const cache = new EventListModelCache();
   let calls = 0;
   const createModel = item => ({ id: item.id, version: ++calls });
   const events = Array.from({ length: 5 }, (_, index) => event(`t-${index}`));
@@ -101,23 +79,29 @@ test('Zeit-, Tages- und Zeitzonenwechsel invalidieren die wiederverwendeten Mode
   assert.equal(clock.stats.modelCalculations, 5);
 });
 
-test('teilt berechnete Differenzen innerhalb eines Schritts und hält Sichtbarkeits- und Ansichtswechsel gezielt', () => {
-  const view = {
-    event: { offset: 1 },
-    model: { viewerToday: '2030-01-01', offset: 2 },
-    difference: null,
-    differenceKey: '',
-    differenceCalculations: 0
-  };
-  differenceContext.calls = 0;
-  differenceContext.getCachedViewDifference(view, 1000);
-  differenceContext.getCachedViewDifference(view, 1000);
-  assert.equal(differenceContext.calls, 1);
+test('teilt berechnete Differenzen innerhalb eines Aktualisierungsschritts', () => {
+  const sample = event('difference', { units: ['seconds'] });
+  const now = Date.parse('2030-01-01T09:00Z');
+  const view = { event: sample, model: createEventTimeModel(sample, now), differenceCalculations: 0 };
+  const first = getCachedViewDifference(view, now);
+  assert.equal(getCachedViewDifference(view, now), first);
   assert.equal(view.differenceCalculations, 1);
-  differenceContext.getCachedViewDifference(view, 1001);
-  assert.equal(differenceContext.calls, 2);
+  assert.notDeepEqual(getCachedViewDifference(view, now + 1000), first);
+  assert.equal(view.differenceCalculations, 2);
+});
 
-  assert.match(source, /if \(view\.isVisible\) this\.updateLiveView\(view, now, true, viewerToday\);/);
-  assert.match(source, /const viewModeChanged = view\.viewModeKey !== viewMode;/);
-  assert.match(source, /if \(eventRenderer && eventStore\) renderEvents\(\);/);
+test('ein nur ausgefiltertes Modell bleibt bis zur Zeitgrenze im Cache', () => {
+  const cache = new EventListModelCache();
+  const eventTime = Date.parse('2030-01-01T11:00Z');
+  const sample = event('filter');
+  const createModel = (item, now, zone) => createEventTimeModel(item, now, zone);
+  const before = prepare(cache, [sample], { nowTime: eventTime - 2000 }, createModel);
+  const filtered = before.prepared.filter(() => false);
+  assert.equal(filtered.length, 0);
+  const stillBefore = prepare(cache, [sample], { nowTime: eventTime - 1000 }, createModel);
+  assert.equal(stillBefore.prepared[0].model, before.prepared[0].model);
+  assert.equal(stillBefore.stats.modelCalculations, 0);
+  const after = prepare(cache, [sample], { nowTime: eventTime }, createModel);
+  assert.equal(after.prepared[0].model.isPast, true);
+  assert.equal(after.stats.modelCalculations, 1);
 });

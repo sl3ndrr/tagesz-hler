@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import { readAppShell } from '../scripts/prepare-pages.mjs';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const serviceWorkerSource = readFileSync(resolve(projectRoot, 'sw.js'), 'utf8');
-const appSource = readFileSync(resolve(projectRoot, 'app.js'), 'utf8');
+const appSource = readFileSync(resolve(projectRoot, 'app/ui.mjs'), 'utf8');
 
 function requestUrl(value) {
   return typeof value === 'string' ? value : value.url;
@@ -74,13 +75,14 @@ function createWorkerHarness({
   version = 'v6',
   caches = new MemoryCacheStorage(),
   scope = 'https://example.test/tagesz-hler/',
+  active = null,
   timeoutMs = 20,
   fetchImpl = request => Promise.resolve(new Response(`asset:${requestUrl(request)}`))
 } = {}) {
   const listeners = new Map();
   let currentFetch = fetchImpl;
   const self = {
-    registration: { scope },
+    registration: { scope, active },
     addEventListener: (type, listener) => listeners.set(type, listener)
   };
   const source = serviceWorkerSource
@@ -138,9 +140,9 @@ test('installiert nur eine vollständige App-Shell und nutzt relative Pages-Unte
 
   await worker.dispatchExtendable('install');
 
-  assert.equal(requested.length, 15);
+  assert.deepEqual(requested, readAppShell(serviceWorkerSource).map(path => new URL(path, worker.scope).href));
   assert.ok(requested.every(url => url.startsWith(worker.scope)));
-  assert.equal(worker.caches.putCalls.length, 15);
+  assert.equal(worker.caches.putCalls.length, requested.length);
   assert.deepEqual(await worker.caches.keys(), [cacheName(worker.scope, 'v6')]);
 });
 
@@ -155,6 +157,26 @@ test('verwirft die Installation bei einem fehlenden Precache-Asset', async () =>
   await assert.rejects(worker.dispatchExtendable('install'), /App-Shell-Asset nicht verfügbar/);
   assert.deepEqual(await worker.caches.keys(), []);
   assert.equal(worker.caches.deleteCalls.at(-1), cacheName(worker.scope, 'v6'));
+});
+
+test('fehlgeschlagenes Update und wiederverwendete Cache-Version schützen die aktive Shell offline', async () => {
+  const old = createWorkerHarness({ version: 'v26' });
+  await old.dispatchExtendable('install');
+  await old.dispatchExtendable('activate');
+  old.setFetch(() => Promise.reject(new Error('offline')));
+  for (const [version, expected] of [['v27', /App-Shell-Asset nicht verfügbar/], ['v26', /Versionscache könnte noch aktiv sein/]]) {
+    const update = createWorkerHarness({
+      version, caches: old.caches, active: {},
+      fetchImpl: request => Promise.resolve(new Response('Update', { status: request.url.endsWith('/styles.css') ? 503 : 200 }))
+    });
+    await assert.rejects(update.dispatchExtendable('install'), expected);
+    assert.deepEqual(await old.caches.keys(), [cacheName(old.scope, 'v26')]);
+    for (const [file, mode] of [['./', 'navigate'], ['./app.js', 'same-origin'], ['./styles.css', 'same-origin']]) {
+      const response = await old.dispatchFetch(file, { mode });
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /^asset:/);
+    }
+  }
 });
 
 test('bindet abgelehntes cache.put an die Installation und räumt den Teilcache auf', async () => {

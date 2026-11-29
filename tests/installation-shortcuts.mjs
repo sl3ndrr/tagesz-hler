@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(readFileSync(resolve(projectRoot, 'manifest.webmanifest'), 'utf8'));
-const app = readFileSync(resolve(projectRoot, 'app.js'), 'utf8');
+const app = readFileSync(resolve(projectRoot, 'app/ui.mjs'), 'utf8');
 const serviceWorker = readFileSync(resolve(projectRoot, 'sw.js'), 'utf8');
 
 test('beschreibt echte Installationsansicht und bekannte Direktstarts', () => {

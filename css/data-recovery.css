@@ -1,0 +1,92 @@
+/* Datenrettung: dauerhafter Fehlerzustand und nativer modaler Dialog. */
+.recovery-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+.recovery-status[hidden] { display: none; }
+#calendar-export-status {
+  position: fixed;
+  z-index: 225;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  width: min(360px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  box-shadow: var(--md-elevation-3);
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-low);
+}
+#calendar-export-status[hidden] { display: none; }
+#calendar-export-progress {
+  grid-area: 2 / 1;
+  width: 100%;
+  accent-color: var(--md-sys-color-primary);
+}
+#calendar-export-cancel-btn { grid-area: 1 / 2 / 3; }
+.backup-status {
+  margin: 0;
+  padding: 12px 20px;
+  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+  overflow-wrap: anywhere;
+}
+.backup-status.error {
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+.backup-status[hidden] { display: none; }
+.recurrence-note {
+  margin-top: 10px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: .8125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.editor-recurrence-note {
+  margin: -6px 0 22px;
+  padding: 14px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-high);
+}
+.recovery-dialog {
+  width: min(92vw, 640px);
+  margin: auto;
+  max-height: 88dvh;
+  padding: 0;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface);
+  box-shadow: var(--md-elevation-4);
+}
+.recovery-dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.recovery-dialog-inner { display: grid; gap: 14px; padding: 24px; }
+.recovery-dialog h2, .recovery-dialog h3, .recovery-dialog p { margin: 0; }
+.recovery-dialog h2 { font-size: 1.35rem; }
+.recovery-dialog h3 { font-size: 1.05rem; }
+.recovery-dialog .m3-input { width: 100%; min-height: 48px; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recovery-actions .m3-btn { min-height: 44px; white-space: normal; text-align: left; }
+.recovery-message { min-height: 1.5em; overflow-wrap: anywhere; }
+.recovery-confirmation {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--md-sys-color-error);
+  border-radius: 14px;
+}
+.recovery-confirmation[hidden] { display: none; }
+.recovery-dialog :focus-visible, .recovery-status :focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
+}

@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
+import { createInstallation } from '../app/config.mjs';
+import { EventRepository } from '../app/event-repository.mjs';
+import { EventStore } from '../app/event-store.mjs';
+import { syntheticEvent } from './helpers/synthetic-event.mjs';
 
-const projectRoot = resolve(import.meta.dirname, '..');
-const appSource = readFileSync(resolve(projectRoot, 'app.js'), 'utf8');
-const architectureStart = appSource.indexOf('class EventRepository {');
-const architectureEnd = appSource.indexOf('/* ── CROSS-TAB SYNCHRONIZATION ── */');
-
-assert.notEqual(architectureStart, -1, 'EventRepository fehlt in app.js');
-assert.notEqual(architectureEnd, -1, 'Ende der Store-Architektur fehlt in app.js');
-
-const architectureSource = appSource.slice(architectureStart, architectureEnd);
+const installation = createInstallation('https://example.test/conflicts/app.js');
+const eventsKey = installation.keys.events;
 
 class MemoryStorage {
   constructor(initialEvents = []) {
-    this.values = new Map([['events', JSON.stringify(initialEvents)]]);
+    this.values = new Map([[eventsKey, JSON.stringify(initialEvents)]]);
     this.beforeNextWrite = null;
     this.failNextWrite = null;
     this.replaceNextWriteWith = null;
@@ -72,66 +66,19 @@ class QueuedLockManager {
   }
 }
 
-function hashString(value) {
-  let fnv = 0x811c9dc5;
-  let djb = 5381;
-  for (let index = 0; index < value.length; index++) {
-    const code = value.charCodeAt(index);
-    fnv ^= code;
-    fnv = Math.imul(fnv, 0x01000193);
-    djb = Math.imul(djb, 33) ^ code;
-  }
-  return `${value.length.toString(36)}-${(fnv >>> 0).toString(16).padStart(8, '0')}-${(djb >>> 0).toString(16).padStart(8, '0')}`;
-}
-
 function createArchitecture(storage, lockManager = new QueuedLockManager()) {
-  let idSequence = 0;
-  const context = vm.createContext({
-    console,
-    Date,
-    DOMException,
-    JSON,
-    window: { localStorage: storage, navigator: lockManager ? { locks: lockManager } : {} },
-    STORAGE_KEYS: { events: 'events', quarantine: 'quarantine', quarantineMeta: 'quarantine-meta' },
-    DATA_LIMITS: {
-      maxEventDataBytes: 1024 * 1024,
-      maxStoredJsonChars: 1024 * 1024,
-      maxQuarantineRawChars: 1024 * 1024,
-      maxQuarantineEntries: 5
-    },
-    DATA_SCHEMA_VERSION: 2,
-    EVENT_WRITE_LOCK_NAME: 'tageszaehler-events-v2-write',
-    createEventId: () => `synthetic-${++idSequence}`,
-    hashString,
-    isQuotaExceededError: error => error?.name === 'QuotaExceededError',
-    normalizeEventCollection: events => Array.isArray(events)
-      ? { ok: true, events: events.map(event => ({ ...event })), invalidCount: 0 }
-      : { ok: false, events: [], invalidCount: 0 },
-    serializeEventCollection: (events, formatted = false) => JSON.stringify(events, null, formatted ? 2 : undefined),
-    TextEncoder,
-    utf8ByteLength: value => new TextEncoder().encode(value).byteLength,
-    freezeEvents: events => Object.freeze(events.map(event => Object.freeze({ ...event }))),
-    eventsEqual: (left, right) => left === right || Boolean(left && right && JSON.stringify(left) === JSON.stringify(right))
-  });
-
-  vm.runInContext(`${architectureSource}\nthis.EventRepository = EventRepository; this.EventStore = EventStore;`, context);
-  const repository = new context.EventRepository();
-  const snapshot = repository.loadCurrent({ quarantineOnError: false });
-  return {
-    repository,
-    store: new context.EventStore(repository, snapshot),
-    EventStore: context.EventStore,
-    lockManager
-  };
+  const window = { localStorage: storage, navigator: lockManager ? { locks: lockManager } : {} };
+  const repository = new EventRepository(installation, window);
+  return { repository, store: new EventStore(repository, repository.loadCurrent()) };
 }
 
-function secondStore(architecture) {
-  const snapshot = architecture.repository.loadCurrent({ quarantineOnError: false });
-  return new architecture.EventStore(architecture.repository, snapshot);
+function secondStore({ repository }) {
+  const other = new EventRepository(installation, repository.window);
+  return new EventStore(other, other.loadCurrent());
 }
 
 function storedEvents(storage) {
-  return JSON.parse(storage.getItem('events'));
+  return JSON.parse(storage.getItem(eventsKey));
 }
 
 test('serialisiert die ursprünglich verschachtelten Schreibvorgänge ohne verlorenes Anlegen', async () => {
@@ -142,21 +89,21 @@ test('serialisiert die ursprünglich verschachtelten Schreibvorgänge ohne verlo
   let nestedWrite;
 
   storage.beforeNextWrite = () => {
-    nestedWrite = otherStore.upsert({ id: 'b', name: 'Tab B' });
+    nestedWrite = otherStore.upsert(syntheticEvent('b', 'Tab B'));
   };
 
-  const first = await architecture.store.upsert({ id: 'a', name: 'Tab A' });
+  const first = await architecture.store.upsert(syntheticEvent('a', 'Tab A'));
   const second = await nestedWrite;
 
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
   assert.deepEqual(storedEvents(storage).map(event => event.id).sort(), ['a', 'b']);
   assert.equal(locks.maxActive, 1);
-  assert.ok(locks.calls.every(call => call.name === 'tageszaehler-events-v2-write' && call.options.mode === 'exclusive'));
+  assert.ok(locks.calls.every(call => call.name === installation.lockName && call.options.mode === 'exclusive'));
 });
 
 test('führt parallele Bearbeitungen verschiedener Ereignisse auf dem frischen Bestand zusammen', async () => {
-  const initial = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+  const initial = [syntheticEvent('a', 'A'), syntheticEvent('b', 'B')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage);
   const otherStore = secondStore(architecture);
@@ -164,43 +111,43 @@ test('führt parallele Bearbeitungen verschiedener Ereignisse auf dem frischen B
   const baseA = architecture.store.getEvent('a');
   const baseB = otherStore.getEvent('b');
   const [first, second] = await Promise.all([
-    architecture.store.upsert({ id: 'a', name: 'A geändert' }, { requireExisting: true, baseEvent: baseA }),
-    otherStore.upsert({ id: 'b', name: 'B geändert' }, { requireExisting: true, baseEvent: baseB })
+    architecture.store.upsert(syntheticEvent('a', 'A geändert'), { requireExisting: true, baseEvent: baseA }),
+    otherStore.upsert(syntheticEvent('b', 'B geändert'), { requireExisting: true, baseEvent: baseB })
   ]);
 
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
   assert.deepEqual(storedEvents(storage), [
-    { id: 'a', name: 'A geändert' },
-    { id: 'b', name: 'B geändert' }
+    syntheticEvent('a', 'A geändert'),
+    syntheticEvent('b', 'B geändert')
   ]);
 });
 
 test('weist die zweite Bearbeitung desselben Ereignisses als echten Konflikt zurück', async () => {
-  const storage = new MemoryStorage([{ id: 'a', name: 'Ausgang' }]);
+  const storage = new MemoryStorage([syntheticEvent('a', 'Ausgang')]);
   const architecture = createArchitecture(storage);
   const otherStore = secondStore(architecture);
   const baseA = architecture.store.getEvent('a');
   const baseB = otherStore.getEvent('a');
 
   const first = await architecture.store.upsert(
-    { id: 'a', name: 'Erster Entwurf' },
+    syntheticEvent('a', 'Erster Entwurf'),
     { requireExisting: true, baseEvent: baseA }
   );
   const second = await otherStore.upsert(
-    { id: 'a', name: 'Zweiter Entwurf' },
+    syntheticEvent('a', 'Zweiter Entwurf'),
     { requireExisting: true, baseEvent: baseB }
   );
 
   assert.equal(first.ok, true);
   assert.equal(second.ok, false);
   assert.equal(second.code, 'edit-conflict');
-  assert.deepEqual(storedEvents(storage), [{ id: 'a', name: 'Erster Entwurf' }]);
+  assert.deepEqual(storedEvents(storage), [syntheticEvent('a', 'Erster Entwurf')]);
   assert.equal(baseB.name, 'Ausgang', 'Die Ausgangsversion des abgewiesenen Entwurfs bleibt erhalten.');
 });
 
 test('meldet Bearbeiten gegen Löschen und überschreibt die Löschung nicht', async () => {
-  const storage = new MemoryStorage([{ id: 'a', name: 'Ausgang' }]);
+  const storage = new MemoryStorage([syntheticEvent('a', 'Ausgang')]);
   const architecture = createArchitecture(storage);
   const otherStore = secondStore(architecture);
   const deleteBase = architecture.store.getEvent('a');
@@ -208,7 +155,7 @@ test('meldet Bearbeiten gegen Löschen und überschreibt die Löschung nicht', a
 
   const deletion = await architecture.store.remove('a', deleteBase);
   const edit = await otherStore.upsert(
-    { id: 'a', name: 'Entwurf' },
+    syntheticEvent('a', 'Entwurf'),
     { requireExisting: true, baseEvent: editBase }
   );
 
@@ -219,31 +166,31 @@ test('meldet Bearbeiten gegen Löschen und überschreibt die Löschung nicht', a
 });
 
 test('bricht Import gegen eine zwischenzeitliche Änderung ab', async () => {
-  const storage = new MemoryStorage([{ id: 'a', name: 'Ausgang' }]);
+  const storage = new MemoryStorage([syntheticEvent('a', 'Ausgang')]);
   const architecture = createArchitecture(storage);
   const importStore = secondStore(architecture);
   const base = architecture.store.getEvent('a');
 
   const change = architecture.store.upsert(
-    { id: 'a', name: 'Parallel geändert' },
+    syntheticEvent('a', 'Parallel geändert'),
     { requireExisting: true, baseEvent: base }
   );
-  const imported = importStore.replaceAll([{ id: 'import', name: 'Import' }]);
+  const imported = importStore.replaceAll([syntheticEvent('import', 'Import')]);
   const [changeResult, importResult] = await Promise.all([change, imported]);
 
   assert.equal(changeResult.ok, true);
   assert.equal(importResult.ok, false);
   assert.equal(importResult.code, 'collection-conflict');
-  assert.deepEqual(storedEvents(storage), [{ id: 'a', name: 'Parallel geändert' }]);
+  assert.deepEqual(storedEvents(storage), [syntheticEvent('a', 'Parallel geändert')]);
 });
 
 test('meldet Quota-Fehler ohne Zustand oder Speicher als erfolgreich zu ändern', async () => {
-  const initial = [{ id: 'a', name: 'Ausgang' }];
+  const initial = [syntheticEvent('a', 'Ausgang')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage);
   storage.failNextWrite = new DOMException('synthetisch voll', 'QuotaExceededError');
 
-  const result = await architecture.store.upsert({ id: 'b', name: 'Nicht gespeichert' });
+  const result = await architecture.store.upsert(syntheticEvent('b', 'Nicht gespeichert'));
 
   assert.equal(result.ok, false);
   assert.equal(result.code, 'quota');
@@ -252,12 +199,12 @@ test('meldet Quota-Fehler ohne Zustand oder Speicher als erfolgreich zu ändern'
 });
 
 test('meldet allgemeine Schreibfehler ohne falsche Erfolgsmeldung', async () => {
-  const initial = [{ id: 'a', name: 'Ausgang' }];
+  const initial = [syntheticEvent('a', 'Ausgang')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage);
   storage.failNextWrite = new Error('synthetischer Schreibfehler');
 
-  const result = await architecture.store.upsert({ id: 'b', name: 'Nicht gespeichert' });
+  const result = await architecture.store.upsert(syntheticEvent('b', 'Nicht gespeichert'));
 
   assert.equal(result.ok, false);
   assert.equal(result.code, 'storage-unavailable');
@@ -266,11 +213,11 @@ test('meldet allgemeine Schreibfehler ohne falsche Erfolgsmeldung', async () => 
 });
 
 test('blockiert Schreibvorgänge ohne Web-Locks-Unterstützung', async () => {
-  const initial = [{ id: 'a', name: 'Ausgang' }];
+  const initial = [syntheticEvent('a', 'Ausgang')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage, null);
 
-  const result = await architecture.store.upsert({ id: 'b', name: 'Nicht gespeichert' });
+  const result = await architecture.store.upsert(syntheticEvent('b', 'Nicht gespeichert'));
 
   assert.equal(result.ok, false);
   assert.equal(result.code, 'lock-unavailable');
@@ -278,13 +225,13 @@ test('blockiert Schreibvorgänge ohne Web-Locks-Unterstützung', async () => {
 });
 
 test('bestätigt eine von einem nicht kooperierenden Schreiber ersetzte Persistierung nicht', async () => {
-  const initial = [{ id: 'a', name: 'Ausgang' }];
-  const external = [{ id: 'x', name: 'Alter Tab' }];
+  const initial = [syntheticEvent('a', 'Ausgang')];
+  const external = [syntheticEvent('x', 'Alter Tab')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage);
   storage.replaceNextWriteWith = JSON.stringify(external);
 
-  const result = await architecture.store.upsert({ id: 'b', name: 'Neuer Tab' });
+  const result = await architecture.store.upsert(syntheticEvent('b', 'Neuer Tab'));
 
   assert.equal(result.ok, false);
   assert.equal(result.code, 'write-raced');
@@ -293,14 +240,47 @@ test('bestätigt eine von einem nicht kooperierenden Schreiber ersetzte Persisti
 });
 
 test('blockiert weitere Schreibvorgänge nach Erkennung eines alten Broadcast-Protokolls', async () => {
-  const initial = [{ id: 'a', name: 'Ausgang' }];
+  const initial = [syntheticEvent('a', 'Ausgang')];
   const storage = new MemoryStorage(initial);
   const architecture = createArchitecture(storage);
 
   assert.equal(architecture.store.blockWritesForLegacyPeer(), true);
-  const result = await architecture.store.upsert({ id: 'b', name: 'Nicht gespeichert' });
+  const result = await architecture.store.upsert(syntheticEvent('b', 'Nicht gespeichert'));
 
   assert.equal(result.ok, false);
   assert.equal(result.code, 'legacy-peer');
   assert.deepEqual(storedEvents(storage), initial);
+});
+
+test('zwei Tabs bearbeiten und löschen Legacy-Ereignisse über dieselben Ersatz-IDs', async () => {
+  const storage = new MemoryStorage([
+    syntheticEvent('', 'Ohne ID'),
+    syntheticEvent('duplicate', 'Erste ID'),
+    syntheticEvent('duplicate', 'Zweite ID')
+  ]);
+  const raw = storage.getItem(eventsKey);
+  const { store: a, repository } = createArchitecture(storage);
+  const b = secondStore({ repository });
+  const [first, , duplicate] = a.getEvents();
+  assert.equal(b.getEvents()[0].id, first.id);
+  assert.equal(b.getEvents()[2].id, duplicate.id);
+  assert.equal(storage.getItem(eventsKey), raw);
+
+  const base = b.getEvent(first.id);
+  const deleted = b.getEvent(duplicate.id);
+  assert.equal((await a.upsert({ ...first, name: 'Bearbeitet' }, { requireExisting: true, baseEvent: first })).ok, true);
+  assert.equal((await b.upsert(base, { requireExisting: true, baseEvent: base })).code, 'edit-conflict');
+  assert.equal((await b.remove(duplicate.id, deleted)).ok, true);
+  assert.deepEqual(storedEvents(storage).map(event => event.name), ['Bearbeitet', 'Erste ID']);
+});
+
+test('ein offenes Journal sperrt auch automatisches Anlegen einer Rettungskopie', async () => {
+  const storage = new MemoryStorage();
+  const { repository } = createArchitecture(storage);
+  storage.setItem(eventsKey, '{defekt');
+  storage.setItem(installation.keys.backupRestore, '{}');
+  const other = secondStore({ repository });
+  assert.equal((await other.repository.loadWithRecovery()).ok, false);
+  assert.equal(storage.getItem(installation.keys.quarantine), null);
+  assert.equal(storage.getItem(eventsKey), '{defekt');
 });

@@ -20,7 +20,7 @@ Nach Aktivierung von GitHub Pages ist die Web-App unter <https://sl3ndrr.github.
 
 Die Lupe in der App-Bar öffnet die Ereignissuche über den Listen. Im Ruhezustand nimmt sie nur den Platz eines Icons ein. Du kannst die Suche auch mit `/` oder `Strg`/`Cmd` + `K` öffnen, sofern kein Eingabefeld, Menü oder Dialog aktiv ist. Schließen funktioniert über die Lupe, den Schließen-Button oder `Escape`; der Fokus kehrt zur Lupe zurück. Im Rechner ist die Suche ausgeblendet.
 
-Die Suche berücksichtigt Name und Beschreibung, ignoriert Groß-/Kleinschreibung und normalisiert Akzente sowie `ß` zu `ss`. Mehrere Begriffe müssen alle vorkommen. Der erklärende Hinweis erscheint nur bei mehreren Begriffen ohne Treffer. Eingaben werden nach 120 ms Ruhe verarbeitet.
+Die Suche berücksichtigt Name und Beschreibung, ignoriert Groß-/Kleinschreibung und normalisiert Akzente sowie `ß` und `ẞ` zu `ss`. Mehrere Begriffe müssen alle vorkommen. Der Hinweis erscheint bei mehreren Begriffen ohne Treffer. Eingaben werden nach 120 ms Ruhe verarbeitet.
 
 Die Chips „Kommend“/„Vergangen“ und „Ganztägig“/„Mit Uhrzeit“ sind innerhalb ihres Paares exklusiv. Noch einmal auf einen ausgewählten Chip tippen hebt den Filter dieser Gruppe auf. Alle Chips sind regulär per Tab erreichbar. „Zurücksetzen“ leert Suchtext und Chips und fokussiert das Suchfeld.
 
@@ -36,7 +36,7 @@ Auf breiten Bildschirmen öffnet sich ein Popover, bis 600 px ein modales Bottom
 
 ## Versionierung
 
-Die dezente Versionsnummer im Einstellungsmenü öffnet einen Dialog mit Datum und Änderungen. Version, Datum und Änderungsprotokoll stehen in `APP_RELEASES` in `app.js`; eine neue Veröffentlichung wird dort vorne ergänzt. `CACHE_VERSION` in `sw.js` ist ein unabhängiger interner Zähler für die Offline-App-Shell. Bei Änderungen an ausgelieferten Dateien wird dieser Zähler erhöht, auch wenn die angezeigte Produktversion gleich bleibt.
+Die Versionsnummer im Einstellungsmenü öffnet einen Dialog mit Datum und Änderungen. Beim Schließen kehrt der Tastaturfokus zum Einstellungsbutton zurück. Neue Veröffentlichungen werden vorne in `APP_RELEASES` in `app/releases.mjs` ergänzt. `CACHE_VERSION` in `sw.js` zählt unabhängig davon die Versionen der Offline-App-Shell.
 
 ## Technische Entscheidungen
 
@@ -45,9 +45,8 @@ Das Projekt bleibt bewusst bei Vanilla HTML, CSS und JavaScript ohne Paketmanage
 Die zwei ursprünglichen Skriptphasen bleiben getrennt:
 
 - `theme.js` wird früh im `<head>` geladen und setzt gespeicherte Darstellungspräferenzen vor dem ersten Rendern.
-- `app.js` enthält die bestehende Anwendungslogik und wird am Ende des `<body>` geladen.
-
-Eine weitere fachliche Modularisierung wäre eine funktionale Refaktorierung und ist deshalb nicht Teil der strukturellen Migration.
+- `app.js` startet als natives ES-Modul am Ende des `<body>`. Unter `app/` liegen Kalenderrechnung, ICS-Serialisierung, Ereignisvalidierung, Repository, Store, Synchronisation und die Anbindung an die Oberfläche.
+- `styles.css` legt die Cascade Layers fest und lädt Schriften, Tokens, Basiskomponenten und weitere Komponenten aus `css/` in derselben Kaskadenreihenfolge.
 
 ## Projektstruktur
 
@@ -55,13 +54,16 @@ Eine weitere fachliche Modularisierung wäre eine funktionale Refaktorierung und
 .
 ├── .github/workflows/deploy-pages.yml
 ├── scripts/check-static-pwa.mjs
-├── tests/check-static-pwa.test.mjs
+├── scripts/prepare-pages.mjs
+├── tests/
 ├── docs/MIGRATION.md
 ├── icons/
 ├── index.html
 ├── styles.css
+├── css/
 ├── theme.js
 ├── app.js
+├── app/
 ├── manifest.webmanifest
 ├── sw.js
 ├── LICENSE
@@ -109,14 +111,26 @@ offline bereit.
 
 ## GitHub Pages
 
-Jeder Push auf `main` startet `.github/workflows/deploy-pages.yml`. Der Workflow paketiert nur die statischen Laufzeitdateien; ein Build findet nicht statt.
+Die CI packt und prüft bei Pull Requests nach `main` und bei Pushes auf
+`main` denselben statischen Ordner `_site`. Nur ein Push auf `main` lädt
+diesen Ordner einschließlich `.nojekyll` hoch und veröffentlicht ihn.
+`scripts/prepare-pages.mjs` übernimmt die Dateiliste aus `APP_SHELL` und
+ergänzt den Service Worker, `.nojekyll` und die Schriftlizenz.
 
-Vor dem Deployment und bei Pull Requests nach `main` läuft `node scripts/check-static-pwa.mjs`. Die Prüfung verwendet ausschließlich Node-Bordmittel und prüft JavaScript-Syntax, Manifest, lokale Referenzen, CSP-Grundregeln und den Versionswechsel des Service-Worker-Caches. Für Änderungen an einer gecachten App-Shell-Datei muss im selben Vergleich `sw.js` mit erhöhter `CACHE_VERSION` vorliegen. Ohne verfügbaren Vergleichsstand (etwa im Initiallauf) läuft die Grundprüfung weiter und meldet den übersprungenen Versionsvergleich.
+Die statische Prüfung kontrolliert JavaScript-Syntax, Manifest, CSP-Grundregeln
+und lokale Referenzen bis zu transitiven Modul-, CSS- und Fontdateien. Der
+Git-Vergleich läuft im Checkout separat. Änderungen an `sw.js` oder einer
+Datei aus der alten oder neuen `APP_SHELL` verlangen eine numerisch höhere
+`CACHE_VERSION` im Format `vN`. Ein Initiallauf ohne Basis überspringt den
+Versionsvergleich.
 
-Die synthetischen Regressionen lassen sich ohne Installation ausführen:
+Prüfung lokal mit Node.js 24, wie in der CI:
 
 ```bash
-node --test tests/*.test.mjs
+node scripts/check-static-pwa.mjs
+node --test "tests/*.mjs"
+node scripts/prepare-pages.mjs
+node scripts/check-static-pwa.mjs _site
 ```
 
 ## Kalenderrechnung und Uhränderungen
@@ -222,7 +236,7 @@ Ursprungsdatum mit Schaltjahr eingeben.
 Jahreswechsel, Mitternacht, Uhrsprünge und Sichtbarkeitswechsel verwenden die
 bestehenden Aktualisierungspfade. Im sichtbaren Leerlauf beträgt die maximale
 Prüfkadenz weiterhin 30 Sekunden; sichtbare zeitgenaue Jahresfortschritte laufen
-sekündlich. Synthetische P16-Regressionen: `node --test tests/annual-events.mjs`.
+sekündlich. Die vollständige Testsuite enthält die P16-Regressionen.
 
 #### Datenformat und ältere Clients
 
@@ -231,9 +245,11 @@ bleibt ein Ereignis einmalig. Speicherung und reiner Ereignisexport verwenden
 bei mindestens einer Wiederholung die Hülle
 `{"schemaVersion":3,"events":[…]}`. Vollbackups mit Wiederholungen tragen
 `"format":"tageszaehler-backup","version":2`. Reine Einzelereignisbestände
-verwenden weiterhin Arrays und Vollbackup Version 1. Beide Exportwege und der
-Ereignisdatei-Ersatz in der Datenrettung erhalten Wiederholungen. Die bestehende
-v2-Speicherhülle für alte Einzelereignisse bleibt lesbar.
+verwenden weiterhin Arrays und Vollbackup Version 1. Der aktive Speicher und
+die Datenrettung können Legacy-Arrays sowie Speicherhüllen der Schemata 2
+(Einzelereignisse) und 3 lesen. Der Ereignisdatei-Import akzeptiert Arrays und
+den Ereignisexport mit Schema 3. Vollbackups der Versionen 1 und 2 haben ein
+eigenes Formatkennzeichen und enthalten zusätzlich Darstellungseinstellungen.
 
 Alte v2-/P15-Clients lehnen die neuen Hüllen ab, statt das Wiederholungsfeld
 beim Normalisieren zu verlieren. Unbekannte Schema-/Backupversionen,
@@ -264,8 +280,9 @@ Nichtschaltjahren gilt der 28. Februar, in Schaltjahren wieder der 29. Februar.
 Bei jährlichen Uhrzeiten ergänzen `EXDATE` und UTC-`RDATE` genau die Jahre, in
 denen eine DST-Lücke vorwärts verschoben oder die gespeicherte spätere
 Fold-Instanz gewählt wird. Dadurch bleibt die unterstützte P16-Semantik bis zur
-Datumsgrenze 9999 erhalten; bei sehr vielen solchen Serien kann der Export
-entsprechend groß werden und länger dauern.
+Datumsgrenze 9999 erhalten. Während längerer Exporte zeigt die App den
+Fortschritt und lässt sich weiter bedienen. „Abbrechen“ beendet den Vorgang
+ohne Dateidownload. Ein weiterer Export ist unmittelbar möglich.
 
 Die Datei bettet keine vollständigen `VTIMEZONE`-Definitionen bis zum Jahr 9999
 ein. Jährliche Uhrzeitserien setzen deshalb voraus, dass das importierende
@@ -312,12 +329,13 @@ Bilddateien müssen PNG, JPEG, WebP oder GIF sein und dürfen höchstens 20 MiB,
 Eine externe Bild-URL wird erst nach 400 ms ohne weitere Eingabe als Vorschau geladen, wenn sie vollständig und absolut ist. Für externe Vorschau- und Hintergrundbilder übermittelt die App keinen Referrer; Bilder bleiben bei Offline-Nutzung weiterhin vom externen Anbieter abhängig.
 
 „Vollständiges Backup exportieren“ erzeugt das explizit versionierte JSON-Format
-`tageszaehler-backup` Version 1 mit Ereignissen sowie Theme, Akzentfarbe und
-Ansicht. Beim Import erkennt die App dieses Format und bisherige reine
-Ereignis-Arrays. Unbekannte Backup-Versionen, ungültige Ereignisse oder
-Einstellungen mit falschem Typ werden vor dem ersten produktiven Schreibzugriff
-abgewiesen. Ereignisdaten bleiben auf 8 MiB UTF-8 begrenzt; die vollständige
-Backup-Datei darf einschließlich Format- und Einstellungsdaten 10 MiB umfassen.
+`tageszaehler-backup` mit Ereignissen sowie gespeicherten Werten für Theme,
+Akzentfarbe und Ansicht. Einzelereignisse verwenden Backup-Version 1. Mit
+Jahresserien wird Version 2 verwendet. Ein bestätigter leerer Bestand ist
+sicherbar. Bei Lesefehlern, fehlgeschlagener vollständiger Validierung oder
+offenem Wiederherstellungsjournal zeigt die App die Ursache und öffnet auf
+Wunsch den Rohdatenexport über die Datenrettung. Ereignisdaten sind auf
+8 MiB UTF-8 begrenzt. Das vollständige Backup darf 10 MiB umfassen.
 
 Die vollständige Wiederherstellung legt vor Änderungen ein
 installationsbezogenes Journal mit dem vorherigen Ereignis- und
@@ -326,30 +344,29 @@ Schlägt ein Schritt fehl, wird der vorherige Stand zurückgeschrieben; ein beim
 Neustart gefundenes unvollständiges Journal wird vor der normalen
 Initialisierung bereinigt. `localStorage` bietet keine Mehrschlüsseltransaktion:
 Bei Quota-, Browser- oder nicht kooperierenden Alttab-Fehlern kann auch die
-Rücknahme scheitern. Dieser Zustand wird dauerhaft angezeigt und sperrt weitere
-Schreibzugriffe, bis ein späterer Start die Bereinigung bestätigen kann.
+Rücknahme scheitern. Jeder Tab prüft das persistierte Journal in der
+installationsbezogenen Schreibsperre. Solange es offen ist, bleiben
+Ereignisse, Rettungskopien und dauerhaft gespeicherte Einstellungen geschützt.
+Bei einer Auswahl, die nur im aktuellen Tab gilt, zeigt die App einen Hinweis.
+
+Fehlende, leere, zu lange und doppelte IDs erhalten bei unverändertem
+Legacy-Rohbestand in allen Tabs dieselben eindeutigen Ersatz-IDs. Gültige
+IDs und die Übernahme numerischer Alt-IDs als Zeichenketten bleiben erhalten.
+Allein das Lesen schreibt den aktiven Rohbestand nicht um.
 
 Über „Daten & Sicherung“ → „Datenrettung und Rettungskopien“ im Menü oder die dauerhaft sichtbare Fehlermeldung lassen sich der unveränderte aktive Rohbestand und lesbare Quarantänekopien getrennt exportieren. Bei beschädigten oder teilweise ungültigen aktiven Daten bleiben Änderungen gesperrt, bis gültige Ereignisse aus einer ausdrücklich gewählten Quelle oder einer vollständig validierten JSON-Datei nach Bestätigung über den Web-Lock-Schreibpfad übernommen werden. Ungültige Einträge werden dabei nicht still in den neuen aktiven Bestand übernommen; exportiere die Rohdaten vorher. Frühere Rettungskopien bleiben nach erfolgreicher Wiederherstellung erhalten. Dieser Rohdatenrettungsweg bleibt vom Vollbackup getrennt und wird durch dessen Wiederherstellung nicht gelöscht.
 
-„Daten gezielt löschen“ bietet nach einer zweiten Bestätigung drei Varianten: nur aktive Ereignisse, nur die beiden zugehörigen Rettungsschlüssel (Kopien und Metadaten) oder beides in dieser Reihenfolge. Andere Origin-Daten und Einstellungen bleiben unangetastet. Bei fehlendem Web Lock, zwischenzeitlichen Änderungen oder Speicherfehlern wird kein Erfolg behauptet; nach einem Teilerfolg nennt die App verbliebene Kopien. Der unveränderte Rohdatenexport ist weiterhin kein vollständiges Backup der Einstellungen.
+„Daten gezielt löschen“ bietet nach einer zweiten Bestätigung drei Varianten.
+Die Bestätigung für aktive Ereignisse gilt für den beim Anzeigen gelesenen
+Bestand. Ändert sich dieser vor der Ausführung, bleiben Ereignisse und
+Rettungskopien erhalten. Beim gezielten Löschen von Rettungskopien oder nach
+einem Teilerfolg meldet die App die noch vorhandenen Kopien.
 
 ## Wartung und Prüfung
 
-Die CI führt für Pull Requests nach `main` die statische PWA-Prüfung und die
-synthetischen Regressionen aus. Lokal können dieselben Prüfungen ohne
-Paketmanager ausgeführt werden:
-
-```bash
-node scripts/check-static-pwa.mjs
-node --test tests/check-static-pwa.test.mjs
-```
-
-Vor einem Release zusätzlich manuell prüfen: frischen Start mit leerem Cache,
-Offline-Neustart nach vollständigem Laden, Update mit geöffnetem Tab,
-Datumsgrenzen (Monatsende, Schaltjahr, DST-Lücke und -Fold), Import/Export mit
-synthetischen Testdaten sowie die Browserkonsole auf CSP- und
-Service-Worker-Fehler. Änderungen an einer Datei der `APP_SHELL` erfordern
-weiterhin in derselben Änderung eine erhöhte `CACHE_VERSION`.
+Welche Regressionen, Browserprüfungen und Geräteabnahmen für den aktuellen
+Stand vorliegen, dokumentiert der Implementierungsstatus.
+[Implementierungsstatus](docs/IMPLEMENTATION_STATUS.md)
 
 ## Migration
 

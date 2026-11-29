@@ -1,5 +1,5 @@
 /* Offline-App-Shell. CACHE_VERSION bei Änderungen an statischen Dateien erhöhen. */
-const CACHE_VERSION = 'v26';
+const CACHE_VERSION = 'v27';
 const scopeUrl = new URL(self.registration.scope);
 const CACHE_PREFIX = `tageszaehler:${encodeURIComponent(scopeUrl.pathname)}:shell-`;
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
@@ -9,10 +9,38 @@ const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './css/fonts.css',
+  './css/tokens.css',
+  './css/reset.css',
+  './css/components.css',
+  './css/sheets.css',
+  './css/utilities.css',
+  './css/overrides.css',
+  './css/search-menu.css',
+  './css/data-recovery.css',
+  './css/about.css',
   './fonts/roboto-flex-latin-ext-full-normal.woff2',
   './fonts/roboto-flex-latin-full-normal.woff2',
   './theme.js',
   './app.js',
+  './app/about-dialog.mjs',
+  './app/backup.mjs',
+  './app/calendar.mjs',
+  './app/config.mjs',
+  './app/event-controller.mjs',
+  './app/event-data.mjs',
+  './app/event-filter.mjs',
+  './app/event-list-model.mjs',
+  './app/event-repository.mjs',
+  './app/event-store.mjs',
+  './app/event-sync.mjs',
+  './app/icalendar.mjs',
+  './app/image-data.mjs',
+  './app/preferences.mjs',
+  './app/recovery.mjs',
+  './app/releases.mjs',
+  './app/restore-journal.mjs',
+  './app/ui.mjs',
   './manifest.webmanifest',
   './screenshots/tageszaehler-beispiel-1363x936.png',
   './icons/favicon-32.png',
@@ -28,7 +56,10 @@ const appShellUrls = new Set(appShellRequests.map(request => request.url));
 const navigationFallbackUrl = new URL('./index.html', scopeUrl).href;
 
 async function installAppShell() {
-  await caches.delete(CACHE_NAME);
+  if ((await caches.keys()).includes(CACHE_NAME)) {
+    if (self.registration.active) throw new Error('Der Versionscache könnte noch aktiv sein.');
+    await caches.delete(CACHE_NAME);
+  }
   const cache = await caches.open(CACHE_NAME);
 
   try {

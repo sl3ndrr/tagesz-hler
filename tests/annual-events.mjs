@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { loadUi } from './helpers/ui-context.mjs';
+import { normalizeEventCollection } from '../app/event-data.mjs';
+import { annualOccurrence, resolveZonedDateTime, getZonedParts } from '../app/calendar.mjs';
+import { createFullBackupDocument } from '../app/backup.mjs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // Kleine DOM-Fixture für produktive Editor-/Rendererpfade; kein Browsertest.
@@ -70,7 +72,9 @@ function fixture() {
   const document = {
     currentScript: { src: 'https://example.test/p16/app.js' },
     documentElement: { dataset: { theme: 'dark', color: 'blue', view: 'cards' } },
-    getElementById: el, querySelectorAll: () => [], querySelector: () => null,
+    getElementById: el,
+    querySelectorAll: selector => selector === '.section-caption' ? [el('future-caption'), el('past-caption')] : [],
+    querySelector: () => null,
     createElement: () => new Element(), createElementNS: () => new Element(),
     body: new Element(), hidden: false, addEventListener() {}, removeEventListener() {}
   };
@@ -79,18 +83,18 @@ function fixture() {
     matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener() {}, removeEventListener() {}
   };
   const context = vm.createContext({
-    Date, Intl, URL, TextEncoder, DOMException, Blob, atob, document, window, localStorage: storage,
+    Date, Intl, URL, TextEncoder, DOMException, Blob, AbortController, atob, document, window, localStorage: storage,
     HTMLElement: Element, console: { warn() {}, error() {} },
     setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: callback => callback(),
     confirm: () => true, history: { pushState() {}, back() {} },
     getComputedStyle: () => ({ getPropertyValue: () => '0ms' })
   });
-  vm.runInContext(source.replace(/\ninit\(\);\s*$/, ''), context);
+  loadUi(context, 'https://example.test/p16/app.js');
   const run = code => vm.runInContext(code, context);
-  const api = run(`({ normalizeEvent, normalizeEventCollection, normalizeEventDocument, serializeEventCollection,
-    createEventTimeModel, annualOccurrence, eventDifference, eventProgress, comparePreparedEvents,
-    createFullBackupDocument, validateFullBackupDocument, EventRepository, EventStore, EventListModelCache,
-    EventListRenderer, TemporalContextTracker, resolveZonedDateTime, getZonedParts, validateEditorForm,
+  const api = run(`({ normalizeEvent, normalizeEventDocument, serializeEventCollection,
+    createEventTimeModel, eventDifference, eventProgress, comparePreparedEvents,
+    validateFullBackupDocument, EventRepository, EventStore, EventListModelCache,
+    EventListRenderer, TemporalContextTracker, validateEditorForm,
     updateDateTimeDisambiguation, updateRecurrenceEditor, saveEvent, updateDetailDate,
     importLegacyEventArray, importData, importRecoveryFile, recoverInterruptedBackupRestore, STORAGE_KEYS, preferenceKey })`);
   el('search-toggle-btn').queryElements = new Map([['.icon-btn-dot', new Element()]]);
@@ -98,6 +102,15 @@ function fixture() {
   el('f-recurrence').value = 'none';
   el('f-dst-choice').value = 'earlier';
   el('unit-wrap').chips = [{ dataset: { unit: 'days' } }];
+  const Repository = api.EventRepository;
+  api.EventRepository = class extends Repository {
+    constructor() { super(run('installation'), window); }
+  };
+  api.createFullBackupDocument = (events, preferences = document.documentElement.dataset) =>
+    createFullBackupDocument(events, preferences);
+  const recover = api.recoverInterruptedBackupRestore;
+  api.recoverInterruptedBackupRestore = () => recover(new api.EventRepository());
+  Object.assign(api, { normalizeEventCollection, annualOccurrence, resolveZonedDateTime, getZonedParts });
   return { api, context, run, el, storage, values };
 }
 
@@ -399,6 +412,40 @@ test('P16: produktiver tick aktualisiert Liste und offenen Detailzähler über d
   assert.ok(api);
 });
 
+test('geschlossene Suche hält Trefferhinweis, Unterzeilen und Leeraktion am Terminwechsel zusammen', () => {
+  const { context, run, el } = fixture();
+  let now = Date.parse('2026-06-15T09:59:59Z');
+  context.Date = class extends Date { static now() { return now; } };
+  context.events = [timed({ name: 'Große Reise', recurrence: undefined, date: '2026-06-15', units: ['seconds'] })];
+  run(`eventStore = { getEvents: () => events }; eventRenderer = new EventListRenderer(futureList, pastList);
+    eventFilterState.time = 'future';
+    eventSearchInput.value = 'GROẞE REISE'; renderEvents();`);
+  assert.equal(el('event-filter-status').textContent, '1 von 1 Ereignis gefunden.');
+  assert.equal(el('event-search-hint').hidden, true);
+  assert.equal(el('future-count').textContent, '1');
+  assert.equal(el('future-caption').textContent, el('event-filter-status').textContent);
+  const model = run('eventRenderer.modelCache.entries.get(events[0].id).model');
+  run("eventSearchInput.value = 'kein Treffer'; renderEvents();");
+  assert.equal(run('eventRenderer.modelCache.entries.get(events[0].id).model'), model);
+  run("eventSearchInput.value = 'GROẞE REISE'; renderEvents();");
+  now += 2000;
+  run('tick()');
+  assert.equal(el('future-count').textContent, '0');
+  assert.equal(el('event-filter-status').textContent, '0 von 1 Ereignis gefunden.');
+  assert.equal(el('event-search-hint').hidden, false);
+  assert.equal(el('future-caption').textContent, el('event-filter-status').textContent);
+  assert.equal(el('past-caption').textContent, el('event-filter-status').textContent);
+  const empty = () => el('future-list').firstElementChild.children.map(child => child.textContent).join(' ');
+  assert.match(empty(), /Keine passenden Ereignisse/);
+  context.events = [];
+  run('renderEvents()');
+  assert.match(empty(), /Erstes Ereignis erstellen/);
+  context.events = [timed()];
+  run('renderEvents()');
+  assert.match(empty(), /Keine passenden Ereignisse/);
+  assert.doesNotMatch(empty(), /Erstes Ereignis erstellen/);
+});
+
 test('P16: Ereignisimport nimmt v3 an und weist unbekannte Hüllen vor jeder Ersetzung ab', async () => {
   const { api, context, run } = fixture();
   context.imports = [];
@@ -451,7 +498,7 @@ test('P16: Dateiauswahl routet v3-Export, v2-Backup und P07-Ersetzung verlustfre
   context.FileReader = class {
     readAsText(file) { this.result = file.raw; pending = this.onload({ target: this }); }
   };
-  run('initializeDataArchitecture();');
+  await run('initializeDataArchitecture();');
   const document = JSON.parse(api.serializeEventCollection([api.normalizeEvent(annual())], true));
   async function select(raw, callback = api.importData) {
     const text = JSON.stringify(raw);
@@ -470,7 +517,7 @@ test('P16: Dateiauswahl routet v3-Export, v2-Backup und P07-Ersetzung verlustfre
   await select(backup);
   assert.equal(run('eventStore.getEvents()[0].timeZone'), 'Europe/Berlin');
   assert.match(el('backup-status').textContent, /vollständig wiederhergestellt/);
-  run('recoveryExpectedRaw = window.localStorage.getItem(STORAGE_KEYS.events);');
+  run('recoveryDialog.open = true; recoveryExpectedRaw = window.localStorage.getItem(STORAGE_KEYS.events);');
   await select(document, api.importRecoveryFile);
   assert.equal(run('eventStore.getEvents()[0].kind'), 'timed', 'vor Bestätigung kein Ersatz');
   const result = await run('recoveryPendingAction()');
