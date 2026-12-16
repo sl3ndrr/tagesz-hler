@@ -374,10 +374,11 @@ test('P16: Uhrsprung vor/zurück und Mitternacht invalidieren wiederkehrende Mod
   const { api, el } = fixture();
   const event = annual({ date: '2000-06-15' });
   const renderer = new api.EventListRenderer(el('future-list'), el('past-list'));
-  const before = Date.parse('2026-06-15T12:00Z');
+  // Der Renderer berechnet ganztägige Ereignisse in der lokalen Zeitzone.
+  const before = new Date(2026, 5, 15, 12).getTime();
   renderer.render([event], before);
   const tracker = new api.TemporalContextTracker(before, 0);
-  const jumped = Date.parse('2029-07-01T12:00Z');
+  const jumped = new Date(2029, 6, 1, 12).getTime();
   assert.equal(tracker.observe(jumped, 30000).clockJumped, true);
   renderer.render([event], jumped, { forceTemporal: true });
   assert.equal(renderer.views.get(event.id).model.targetDate, '2030-06-15');
