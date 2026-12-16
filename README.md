@@ -124,7 +124,10 @@ Datei aus der alten oder neuen `APP_SHELL` verlangen eine numerisch höhere
 `CACHE_VERSION` im Format `vN`. Ein Initiallauf ohne Basis überspringt den
 Versionsvergleich.
 
-Prüfung lokal mit Node.js 24, wie in der CI:
+Für die lokalen Prüfungen dieselbe Node.js-26-LTS-Reihe wie in der CI
+verwenden. Der Workflow wählt mit `check-latest: true` den neuesten
+verfügbaren Stand dieser Reihe. Die reine Browsernutzung erfordert weder
+Node.js noch npm.
 
 ```bash
 node scripts/check-static-pwa.mjs
