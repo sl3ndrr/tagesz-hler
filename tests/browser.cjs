@@ -48,10 +48,18 @@ async function run() {
       .locator('[data-a="' + a + '"]')
       .first()
       .click()
-  const confirm = () => page.locator('#confirm [value=yes]').click()
+  const closed = () => page.locator('#modal').waitFor({ state: 'hidden' })
+  const confirm = async () => {
+    await page.locator('#confirm [value=yes]').click()
+    await closed()
+  }
   const wait = (selector) => page.waitForSelector(selector)
   const form = (k, v) => page.fill('#' + k, v)
-  const save = () => page.locator('[form=editor]').click()
+  const submit = () => page.locator('[form=editor]').click()
+  const save = async () => {
+    await submit()
+    await closed()
+  }
   const upload = (value) =>
     page.setInputFiles('#import', {
       name: 'data.json',
@@ -108,12 +116,12 @@ async function run() {
     await act('cards')
     await page.setViewportSize({ width: 390, height: 844 })
     await act('new')
-    await save()
+    await submit()
     await wait('#issue')
     await form('name', 'Herbst <Test>')
     await form('date', '2026-03-29')
     await form('time', '02:30:00')
-    await save()
+    await submit()
     assert.match(await page.innerText('#issue'), /Zeitumstellung/)
     await form('date', '2026-10-25')
     await wait('#overlap')
@@ -151,7 +159,9 @@ async function run() {
     assert.equal(await page.inputValue('#end'), '2035-09-09')
     await act('settings')
     await page.click('[data-value=green]')
+    await wait('html[data-accent="green"]')
     await page.click('[data-value=dark]')
+    await wait('html[data-mode="dark"]')
     const dl = page.waitForEvent('download')
     await act('full')
     const text = fs.readFileSync(await (await dl).path(), 'utf8')

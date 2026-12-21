@@ -37,6 +37,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    val central = if (System.getenv("GITHUB_ACTIONS") == "true") {
+        "https://maven-central.storage-download.googleapis.com/maven2"
+    } else "https://repo.maven.apache.org/maven2"
+    systemProperty("robolectric.dependency.repo.url", central)
     systemProperty("user.home", layout.buildDirectory.dir("testHome").get().asFile.absolutePath)
 }
