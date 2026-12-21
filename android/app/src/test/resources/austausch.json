@@ -1,0 +1,33 @@
+{
+  "format": "tageszaehler-backup",
+  "version": 3,
+  "createdAt": "2026-12-21T21:40:23.470Z",
+  "data": {
+    "events": [
+      {
+        "id": "local",
+        "name": "Jahrestag",
+        "date": "2020-02-29",
+        "time": "02:30",
+        "kind": "timed",
+        "desc": "Test",
+        "refDate": "",
+        "units": [
+          "years",
+          "days",
+          "seconds"
+        ],
+        "img": "",
+        "art": "alps",
+        "recurrence": "yearly",
+        "timeZone": "Europe/Berlin",
+        "disambiguation": "earlier"
+      }
+    ],
+    "preferences": {
+      "theme": "system",
+      "color": "purple",
+      "view": "cards"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#6856d9" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'none'; font-src 'self'; worker-src 'self'"
+    />
+    <title>Tageszähler</title>
+    <link rel="icon" href="assets/logo.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="assets/temporal.js"></script>
+    <script defer src="assets/icons.js"></script>
+    <script defer src="core.js"></script>
+    <script defer src="storage.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="editor.js"></script>
+    <script defer src="actions.js"></script>
+  </head>
+  <body>
+    <header id="header"></header>
+    <main id="main"></main>
+    <dialog id="modal" aria-labelledby="modalName"></dialog>
+    <dialog id="confirm" aria-labelledby="confirmName"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <input hidden type="file" id="import" accept=".json,application/json" />
+    <noscript>Bitte aktiviere JavaScript für den Tageszähler.</noscript>
+  </body>
+</html>
