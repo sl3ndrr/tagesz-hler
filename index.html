@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="system" data-color="purple">
+<head>
+<meta charset="UTF-8">
+<!-- Ausführbarer Code liegt ausschließlich in externen Dateien; Inline-Event-Handler sind gesperrt. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; require-trusted-types-for 'script'; trusted-types tageszaehler-sw">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Ein ausdrucksstarker, lokaler Tageszähler für kommende und vergangene Momente.">
+<meta name="application-name" content="Tageszähler">
+<meta name="apple-mobile-web-app-title" content="Tageszähler">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#65558F" id="theme-color-meta">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tageszähler &amp; Rechner</title>
+<script src="./theme.js"></script>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main-content">Zum Inhalt springen</a>
+
+<div class="app-container">
+  <header class="app-bar">
+    <div class="app-bar-brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/><path d="M8 3h8"/></svg>
+      </div>
+      <div class="app-bar-copy">
+        <div class="app-bar-kicker">Deine Zeit</div>
+        <div class="app-bar-title">Tageszähler</div>
+        <div class="app-bar-date" id="app-bar-date"></div>
+      </div>
+    </div>
+    <button type="button" id="search-toggle-btn" class="search-anchor ripple-host" aria-label="Suche öffnen" aria-expanded="false" aria-controls="event-search-panel">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="search-anchor-label" aria-hidden="true">Ereignisse finden</span><span class="search-anchor-short" aria-hidden="true">Suche</span><span class="icon-btn-dot" hidden></span>
+    </button>
+    <button type="button" class="icon-btn ripple-host" id="menu-btn" aria-label="Einstellungen öffnen" aria-expanded="false" aria-controls="menu-popup">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10"/><circle cx="17" cy="7" r="2"/><path d="M20 17H10"/><circle cx="7" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <div id="event-search-panel" class="search-dock" role="search" aria-label="Ereignisse suchen" hidden inert>
+    <div class="search-dock-inner">
+      <div class="search-field">
+        <svg class="search-field-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="event-search" type="search" placeholder="Ereignisse durchsuchen" aria-label="Ereignisse durchsuchen" autocomplete="off" aria-describedby="event-filter-status">
+        <button type="button" id="event-search-clear" class="icon-btn" aria-label="Suchtext löschen" hidden><svg class="" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        <button type="button" id="event-search-close" class="icon-btn" aria-label="Suche schließen"><svg class="" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div class="filter-chip-row" role="group" aria-label="Zeitlage und Art filtern">
+        <button type="button" class="filter-chip ripple-host" data-filter="time" data-value="future" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Kommend</button>
+        <button type="button" class="filter-chip ripple-host" data-filter="time" data-value="past" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Vergangen</button>
+        <button type="button" class="filter-chip ripple-host" data-filter="kind" data-value="all-day" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Ganztägig</button>
+        <button type="button" class="filter-chip ripple-host" data-filter="kind" data-value="timed" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Mit Uhrzeit</button>
+      </div>
+      <div class="search-dock-foot">
+        <p id="event-filter-status" class="search-result-count" role="status" aria-live="polite"></p>
+        <button type="button" id="event-filter-reset" class="text-btn" hidden>Zurücksetzen</button>
+      </div>
+      <p id="event-search-hint" class="search-hint" hidden>Alle Begriffe müssen in Name oder Beschreibung vorkommen.</p>
+    </div>
+  </div>
+
+
+  <p class="offline-status" id="offline-status" role="status" aria-live="polite" hidden>
+    Offline-Modus – deine lokal gespeicherten Ereignisse bleiben verfügbar.
+  </p>
+  <div class="recovery-status" id="recovery-status" role="alert" hidden>
+    <span id="recovery-status-copy"></span>
+    <button type="button" class="m3-btn ripple-host" id="recovery-status-btn">Datenrettung öffnen</button>
+  </div>
+  <p class="backup-status" id="backup-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <button type="button" class="m3-btn ripple-host" id="backup-recovery-btn" hidden>Rohdaten in der Datenrettung öffnen</button>
+  <div id="calendar-export-status" hidden>
+    <label for="calendar-export-progress">Kalenderexport</label>
+    <progress id="calendar-export-progress" max="1" value="0"></progress>
+    <button type="button" class="m3-btn ripple-host" id="calendar-export-cancel-btn">Abbrechen</button>
+  </div>
+
+  <div class="tab-bar" id="tab-bar" role="tablist" aria-label="Bereiche" aria-orientation="horizontal">
+    <button type="button" class="tab-item active ripple-host" id="tab-future" data-tab="0" role="tab" aria-selected="true" aria-controls="tab-0">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>
+      <span class="nav-label">Zukunft</span>
+    </button>
+    <button type="button" class="tab-item ripple-host" id="tab-past" data-tab="1" role="tab" aria-selected="false" aria-controls="tab-1" tabindex="-1">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+      <span class="nav-label">Vergangen</span>
+    </button>
+    <button type="button" class="tab-item ripple-host" id="tab-calculator" data-tab="2" role="tab" aria-selected="false" aria-controls="tab-2" tabindex="-1">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>
+      <span class="nav-label">Rechner</span>
+    </button>
+    <div class="tab-indicator" id="tab-indicator" aria-hidden="true"></div>
+  </div>
+
+  <main id="main-content" tabindex="-1">
+    <div class="tab-content active" id="tab-0" role="tabpanel" aria-labelledby="tab-future" tabindex="0">
+      <section class="page-intro" aria-labelledby="future-heading">
+        <div class="intro-eyebrow">Was vor dir liegt</div>
+        <h1 class="intro-title" id="future-heading">Mehr Vorfreude. Weniger Nachzählen.</h1>
+        <p class="intro-copy" id="next-event-copy">Deine nächsten Momente stehen hier im Mittelpunkt.</p>
+        <div class="intro-metrics" role="group" aria-label="Übersicht">
+          <div class="metric-pill"><span class="metric-value" id="future-count">0</span><span>kommende Ereignisse</span></div>
+          <div class="metric-pill"><span aria-hidden="true">●</span><span>lokal gespeichert</span></div>
+        </div>
+      </section>
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-heading">Als Nächstes</h2>
+          <p class="section-caption">Sekundengenau und immer auf deinem Gerät</p>
+        </div>
+      </div>
+      <div class="event-list" id="future-list"></div>
+    </div>
+    <div class="tab-content" id="tab-1" role="tabpanel" aria-labelledby="tab-past" tabindex="0" hidden>
+      <section class="page-intro past-intro" aria-labelledby="past-heading">
+        <div class="intro-eyebrow">Was dich geprägt hat</div>
+        <h1 class="intro-title" id="past-heading">Momente bleiben. Die Zeit läuft weiter.</h1>
+        <p class="intro-copy">Ein ruhiger Blick zurück auf alles, was du bereits erreicht und erlebt hast.</p>
+        <div class="intro-metrics" role="group" aria-label="Übersicht">
+          <div class="metric-pill"><span class="metric-value" id="past-count">0</span><span>vergangene Ereignisse</span></div>
+        </div>
+      </section>
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-heading">Rückblick</h2>
+          <p class="section-caption">Neueste Ereignisse zuerst</p>
+        </div>
+      </div>
+      <div class="event-list" id="past-list"></div>
+    </div>
+
+  <div class="tab-content" id="tab-2" role="tabpanel" aria-labelledby="tab-calculator" tabindex="0" hidden>
+    <section class="page-intro calc-intro" aria-labelledby="calc-heading">
+      <div class="intro-eyebrow">Zeit verstehen</div>
+      <h1 class="intro-title" id="calc-heading">Zwei Daten. Eine klare Antwort.</h1>
+      <p class="intro-copy">Berechne den Abstand kalendergenau – inklusive Jahre, Monate und Wochen.</p>
+    </section>
+    <div class="calc-container stagger-enter">
+      <div class="calc-row">
+        <div class="m3-field">
+          <input class="m3-input" type="date" id="calc-start" required>
+          <label class="m3-field-label" for="calc-start">Startdatum</label>
+        </div>
+        <div class="m3-field">
+          <input class="m3-input" type="date" id="calc-end" required>
+          <label class="m3-field-label" for="calc-end">Enddatum</label>
+        </div>
+      </div>
+
+      <div class="detail-section-label section-label-spaced">Zeiteinheiten</div>
+      <div class="unit-wrap" id="calc-unit-wrap">
+        <button type="button" class="unit-chip selected ripple-host calc-unit-chip" data-unit="years"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Jahre</button>
+        <button type="button" class="unit-chip selected ripple-host calc-unit-chip" data-unit="months"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Monate</button>
+        <button type="button" class="unit-chip selected ripple-host calc-unit-chip" data-unit="weeks"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Wochen</button>
+        <button type="button" class="unit-chip selected ripple-host calc-unit-chip" data-unit="days"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Tage</button>
+        <button type="button" class="unit-chip ripple-host calc-unit-chip" data-unit="hours"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Stunden</button>
+        <button type="button" class="unit-chip ripple-host calc-unit-chip" data-unit="minutes"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Minuten</button>
+        <button type="button" class="unit-chip selected ripple-host calc-unit-chip" data-unit="seconds"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Sekunden</button>
+      </div>
+
+      <div class="detail-section-label section-label-top">Zeitdifferenz</div>
+      <div class="calc-direction" id="calc-direction" aria-hidden="true"></div>
+      <p class="visually-hidden" id="calc-result-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div class="detail-flip-clock calc-flip-output" id="calc-flip-clock"></div>
+    </div>
+  </div>
+  </main>
+</div>
+
+<button type="button" class="fab ripple-host" id="add-btn">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  <span class="fab-label">Ereignis erstellen</span>
+</button>
+
+<div class="menu-popup" id="menu-popup" role="dialog" aria-label="Einstellungen" aria-hidden="true" tabindex="-1" inert>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="menu-levels" data-level="root">
+    <div class="menu-level" id="menu-root" aria-hidden="false">
+      <div class="menu-level-inner">
+        <div class="menu-root-header"><h2>Einstellungen</h2><button type="button" id="menu-close-btn" class="icon-btn" aria-label="Einstellungen schließen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <section class="menu-group" aria-labelledby="appearance-heading">
+  <h3 class="menu-section-title" id="appearance-heading">Darstellung</h3>
+  <div class="theme-options" role="radiogroup" aria-label="Darstellung">
+    <button type="button" class="theme-btn ripple-host active" data-theme-val="system" role="radio" aria-checked="true">System</button>
+    <button type="button" class="theme-btn ripple-host" data-theme-val="light" role="radio" aria-checked="false">Hell</button>
+    <button type="button" class="theme-btn ripple-host" data-theme-val="dark" role="radio" aria-checked="false">Dunkel</button>
+  </div>
+  <div class="color-options">
+    <button type="button" class="color-btn ripple-host c-purple active" data-color-val="purple" aria-label="Akzentfarbe Violett" aria-pressed="true"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+    <button type="button" class="color-btn ripple-host c-blue" data-color-val="blue" aria-label="Akzentfarbe Blau" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+    <button type="button" class="color-btn ripple-host c-green" data-color-val="green" aria-label="Akzentfarbe Grün" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+    <button type="button" class="color-btn ripple-host c-orange" data-color-val="orange" aria-label="Akzentfarbe Orange" aria-pressed="false"><svg class="chip-check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+  </div>
+  </section>
+
+  <section class="menu-group" aria-labelledby="view-heading">
+  <h3 class="menu-section-title" id="view-heading">Ansicht</h3>
+  <div class="view-options" role="radiogroup" aria-label="Ansicht">
+    <button type="button" class="view-btn ripple-host active" data-view-val="cards" role="radio" aria-checked="true">Karten</button>
+    <button type="button" class="view-btn ripple-host" data-view-val="compact" role="radio" aria-checked="false">Kompakt</button>
+  </div>
+  </section>
+
+        <button type="button" class="menu-popup-item ripple-host menu-data-link" id="menu-data-btn" aria-controls="menu-data" aria-expanded="false"><span class="menu-action-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 4v6h8V4M8 20v-6h8v6"/></svg></span><span class="menu-item-copy">Weitere Einstellungen<span class="menu-item-hint">App, Daten &amp; Sicherung</span></span><svg class="menu-chevron" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button type="button" id="version-btn" class="version-btn menu-version-btn ripple-host" aria-haspopup="dialog" aria-controls="about-dialog"></button>
+      </div>
+    </div>
+    <div class="menu-level" id="menu-data" aria-labelledby="menu-data-title" aria-hidden="true" inert>
+      <div class="menu-level-inner">
+        <div class="menu-data-header"><button type="button" id="menu-back-btn" class="icon-btn" aria-label="Zurück zu Einstellungen"><svg class="" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14"/></svg></button><h2 id="menu-data-title">Weitere Einstellungen</h2></div>
+        <section class="menu-group menu-app-group" id="app-menu-title" aria-labelledby="app-heading" hidden>
+          <h3 class="menu-section-title" id="app-heading">App</h3>
+          <button type="button" class="menu-popup-item ripple-host" id="install-btn" hidden><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg></span><span class="menu-item-copy">App installieren<span class="menu-item-hint">Zum Startbildschirm hinzufügen</span></span></button>
+        </section>
+        <section class="menu-group menu-data-group" aria-labelledby="data-heading">
+        <h3 class="menu-section-title" id="data-heading">Daten &amp; Sicherung</h3>
+        <button type="button" class="menu-popup-item ripple-host" id="backup-export-btn"><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><span class="menu-item-copy">Vollständiges Backup exportieren<span class="menu-item-hint">Ereignisse und Einstellungen</span></span></button>
+        <button type="button" class="menu-popup-item ripple-host" id="export-btn"><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><span class="menu-item-copy">Nur Ereignisse exportieren</span></button>
+        <button type="button" class="menu-popup-item ripple-host" id="calendar-export-btn" aria-describedby="calendar-export-hint"><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg></span><span class="menu-item-copy">Kalender exportieren<span class="menu-item-hint" id="calendar-export-hint">ICS-Datei</span></span></button>
+        <h4 class="menu-subtitle">Übernehmen</h4>
+        <button type="button" class="menu-popup-item ripple-host" id="import-btn"><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span class="menu-item-copy">Backup oder Ereignisse importieren</span></button>
+        <h4 class="menu-subtitle">Wiederherstellen</h4>
+        <button type="button" class="menu-popup-item ripple-host" id="recovery-btn"><span class="menu-action-icon"><svg class="" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-7L3 8M3 3v5h5M12 7v5l3 2"/></svg></span><span class="menu-item-copy">Datenrettung und Rettungskopien<span class="menu-item-hint">Rohdaten prüfen und übernehmen</span></span></button>
+        </section>
+        <section class="menu-group menu-danger-group" aria-labelledby="danger-heading">
+        <h3 class="menu-section-title" id="danger-heading">Gefahrenbereich</h3>
+        <button type="button" class="menu-popup-item danger ripple-host" id="clear-btn"><span class="menu-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span><span class="menu-item-copy">Daten gezielt löschen<span class="menu-item-hint">Kann nicht rückgängig gemacht werden</span></span></button>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+<dialog id="about-dialog" class="about-dialog" aria-labelledby="about-heading">
+  <div class="about-dialog-inner">
+    <header class="about-header">
+      <p class="about-eyebrow">Tageszähler</p>
+      <h2 id="about-heading" class="about-version"></h2>
+      <p class="about-date"></p>
+      <p class="about-summary"></p>
+      <button type="button" id="about-close-btn" class="icon-btn ripple-host" aria-label="Dialog schließen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </header>
+    <section class="about-changelog" aria-labelledby="about-changelog-heading">
+      <h3 id="about-changelog-heading">Änderungen</h3>
+      <div id="about-release-list"></div>
+    </section>
+    <div class="about-actions"><button type="button" id="about-close-bottom-btn" class="m3-btn filled ripple-host">Schließen</button></div>
+  </div>
+</dialog>
+
+<dialog class="recovery-dialog" id="recovery-dialog" aria-labelledby="recovery-heading" aria-describedby="recovery-intro">
+  <div class="recovery-dialog-inner">
+    <h2 id="recovery-heading">Datenrettung und Speicherzustand</h2>
+    <p id="recovery-intro">Aktive Ereignisse und Rettungskopien sind getrennt. Alte gemeinsame Rohdaten und Einstellungen können aus einem anderen Projekt derselben Origin stammen. Übernimm sie nur nach Prüfung ihrer Herkunft und ausdrücklicher Bestätigung; alte Quellen bleiben erhalten.</p>
+    <p class="recovery-message" id="recovery-message" role="status" aria-live="polite" aria-atomic="true"></p>
+    <label for="recovery-source">Rohdatenquelle</label>
+    <select id="recovery-source" class="m3-input"></select>
+    <div class="recovery-actions">
+      <button type="button" class="m3-btn ripple-host" id="recovery-export-btn">Gewählte Rohdaten exportieren</button>
+      <button type="button" class="m3-btn ripple-host" id="recovery-restore-btn">Gültige Ereignisse aus Quelle übernehmen</button>
+      <button type="button" class="m3-btn ripple-host" id="recovery-file-btn">Aktive Daten mit Importdatei ersetzen</button>
+      <input type="file" id="recovery-file-input" accept=".json,application/json" hidden>
+      <button type="button" class="m3-btn ripple-host" id="legacy-preferences-btn">Alte gemeinsame Einstellungen prüfen</button>
+    </div>
+    <h3>Löschung gezielt wählen</h3>
+    <div class="recovery-actions">
+      <button type="button" class="m3-btn danger ripple-host" id="recovery-clear-active-btn">Nur aktive Ereignisse löschen</button>
+      <button type="button" class="m3-btn danger ripple-host" id="recovery-clear-copies-btn">Nur Rettungskopien löschen</button>
+      <button type="button" class="m3-btn danger ripple-host" id="recovery-clear-both-btn">Aktive Ereignisse und Rettungskopien löschen</button>
+    </div>
+    <section class="recovery-confirmation" id="recovery-confirmation" aria-labelledby="recovery-confirm-heading" hidden>
+      <h3 id="recovery-confirm-heading">Vorgang bestätigen</h3>
+      <p id="recovery-confirm-copy"></p>
+      <div class="recovery-actions">
+        <button type="button" class="m3-btn danger ripple-host" id="recovery-confirm-btn">Ja, diesen Vorgang ausführen</button>
+        <button type="button" class="m3-btn ripple-host" id="recovery-cancel-btn">Abbrechen</button>
+      </div>
+    </section>
+    <button type="button" class="m3-btn ripple-host" id="recovery-close-btn">Schließen</button>
+  </div>
+</dialog>
+
+<div class="sheet" id="detail-sheet" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="detail-name" tabindex="-1" inert>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="detail-hero" id="detail-hero">
+    <div class="detail-hero-bg" id="detail-hero-bg"></div>
+    <div class="detail-scrim"></div>
+    <button type="button" class="detail-close-btn ripple-host" id="detail-close-btn" aria-label="Schließen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+    <div class="detail-hero-text"><div class="detail-hero-title" id="detail-name"></div></div>
+  </div>
+  <div class="detail-progress-wrap" id="detail-progress-wrap" role="progressbar" aria-label="Fortschritt zum Ereignis" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 Prozent">
+    <div class="detail-progress-meta">
+      <span class="detail-progress-label" id="detail-progress-label">Fortschritt</span>
+      <span class="detail-progress-pct" id="detail-progress-pct">0%</span>
+    </div>
+    <div class="detail-progress-track" aria-hidden="true"><div class="detail-progress-fill" id="detail-progress-fill"></div></div>
+  </div>
+  <div class="detail-flip-clock" id="detail-flip-clock"></div>
+  <div class="detail-body">
+    <div class="detail-section-label">Über</div>
+    <div class="detail-card">
+      <div class="detail-row">
+        <div class="detail-row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+        <div class="detail-row-body">
+          <div class="detail-row-label">Datum &amp; Uhrzeit</div>
+          <div class="detail-row-value" id="detail-date"></div>
+          <p class="recurrence-note" id="detail-recurrence" hidden></p>
+        </div>
+      </div>
+      <div class="detail-row" id="detail-desc-row" hidden>
+        <div class="detail-row-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <div class="detail-row-body">
+          <div class="detail-row-label">Beschreibung</div>
+          <div class="detail-row-value" id="detail-desc"></div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-actions">
+      <button type="button" class="m3-btn ripple-host" id="detail-edit-btn">Bearbeiten</button>
+      <button type="button" class="m3-btn danger ripple-host" id="detail-delete-btn">Löschen</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="edit-sheet" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="edit-headline" tabindex="-1" inert>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <form class="edit-sheet-inner" id="event-editor-form" novalidate>
+    <div class="edit-header">
+      <h2 class="edit-headline" id="edit-headline">Neues Ereignis</h2>
+      <button type="button" class="icon-btn ripple-host" id="edit-top-close-btn" aria-label="Dialog schließen">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="visually-hidden" id="event-editor-status" role="alert" aria-live="assertive"></p>
+    <div class="m3-field">
+      <input class="m3-input" type="text" id="f-name" placeholder=" " required maxlength="200" aria-describedby="f-name-error">
+      <label class="m3-field-label" for="f-name">Name (Pflichtfeld)</label>
+    </div>
+    <p class="field-error" id="f-name-error"></p>
+    <div class="m3-field">
+      <input class="m3-input" type="date" id="f-date" required aria-describedby="f-date-error">
+      <label class="m3-field-label" for="f-date">Datum (Pflichtfeld)</label>
+    </div>
+    <p class="field-error" id="f-date-error"></p>
+    <div class="m3-field">
+      <select class="m3-input" id="f-recurrence" aria-describedby="f-recurrence-hint f-recurrence-error">
+        <option value="none">Einzelereignis</option>
+        <option value="yearly">Jährlich (Geburtstag / Jahrestag)</option>
+      </select>
+      <label class="m3-field-label" for="f-recurrence">Wiederholung</label>
+    </div>
+    <p class="recurrence-note editor-recurrence-note" id="f-recurrence-hint" hidden>Das Datum ist der Ursprung; frühere Jahre werden nicht gezählt. Der 29. Februar fällt in Nichtschaltjahren auf den 28. Februar. Ohne Uhrzeit gilt der Kalendertag des Geräts und heute bleibt der Zähler bei null. Mit Uhrzeit bleibt die angezeigte Zeitzone gespeichert: Bei doppelter Uhrzeit gilt jedes Jahr die gewählte Instanz, bei einer Zeitlücke wird um deren Dauer vorwärts verschoben. Nach dem Zeitpunkt zählt das nächste Jahr. Fortschritt: vom vorherigen Jahrestermin bis zum nächsten.</p>
+    <p class="field-error" id="f-recurrence-error"></p>
+    <div class="m3-field">
+      <input class="m3-input" type="time" id="f-time" aria-describedby="f-time-zone-hint f-time-error">
+      <label class="m3-field-label" for="f-time">Uhrzeit (optional)</label>
+    </div>
+    <div class="field-support" id="f-time-zone-hint" aria-live="polite"></div>
+    <p class="field-error" id="f-time-error"></p>
+    <div class="m3-field" id="f-dst-choice-field" hidden>
+      <select class="m3-input" id="f-dst-choice">
+        <option value="earlier">Erstes Vorkommen</option>
+        <option value="later">Zweites Vorkommen</option>
+      </select>
+      <label class="m3-field-label" for="f-dst-choice">Mehrdeutige Uhrzeit</label>
+    </div>
+    <div class="m3-field">
+      <input class="m3-input" type="date" id="f-refdate" aria-describedby="f-refdate-hint f-refdate-error">
+      <label class="m3-field-label" for="f-refdate">Referenzdatum (für Progress, optional)</label>
+    </div>
+    <p class="field-support" id="f-refdate-hint" hidden></p>
+    <p class="field-error" id="f-refdate-error"></p>
+    <div class="m3-field">
+      <textarea class="m3-input" id="f-desc" placeholder=" " maxlength="4000" aria-describedby="f-desc-error"></textarea>
+      <label class="m3-field-label" for="f-desc">Beschreibung (optional)</label>
+    </div>
+    <p class="field-error" id="f-desc-error"></p>
+
+    <div class="detail-section-label section-label-spaced" id="unit-group-label">Zeiteinheiten (mindestens eine)</div>
+    <div class="unit-wrap" id="unit-wrap" role="group" aria-labelledby="unit-group-label" aria-describedby="unit-error">
+      <button type="button" class="unit-chip selected ripple-host" data-unit="years"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Jahre</button>
+      <button type="button" class="unit-chip selected ripple-host" data-unit="months"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Monate</button>
+      <button type="button" class="unit-chip selected ripple-host" data-unit="weeks"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Wochen</button>
+      <button type="button" class="unit-chip selected ripple-host" data-unit="days"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Tage</button>
+      <button type="button" class="unit-chip ripple-host" data-unit="hours"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Stunden</button>
+      <button type="button" class="unit-chip ripple-host" data-unit="minutes"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Minuten</button>
+      <button type="button" class="unit-chip selected ripple-host" data-unit="seconds"><svg class="chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Sekunden</button>
+    </div>
+    <p class="field-error" id="unit-error"></p>
+
+    <div class="detail-section-label section-label-spaced">Hintergrundbild</div>
+    <div class="img-input-wrap">
+      <div class="m3-field img-url-input"><input class="m3-input" type="url" id="f-img-url" placeholder=" " maxlength="4096" inputmode="url" aria-describedby="f-img-url-error"><label class="m3-field-label" for="f-img-url">Bild-URL</label></div>
+      <div class="img-or-divider">oder</div>
+      <button type="button" class="img-file-btn ripple-host" id="img-file-btn">Datei</button>
+    </div>
+    <p class="field-error" id="f-img-url-error" role="status"></p>
+    <p class="field-error" id="img-file-error" role="status"></p>
+    <div class="img-preview-wrap" id="img-preview-wrap"><img id="img-preview" referrerpolicy="no-referrer" alt="Vorschau"></div>
+    <button type="button" class="img-clear-btn ripple-host" id="img-clear-btn">Bild entfernen</button>
+    <div class="form-actions">
+      <button type="button" class="m3-btn ripple-host" id="edit-cancel-btn">Abbrechen</button>
+      <button type="submit" class="m3-btn filled ripple-host" id="edit-save-btn">Speichern</button>
+    </div>
+  </form>
+</div>
+
+<div class="snackbar" id="snackbar" role="status" aria-live="polite" aria-atomic="true"></div>
+<input type="file" id="file-input" accept=".json,application/json" hidden>
+<input type="file" id="img-file-input" accept="image/*">
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
